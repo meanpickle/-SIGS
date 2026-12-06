@@ -18,7 +18,7 @@ function App(){
  const [view,setView]=useState(initial),[data,setData]=useState(blank),[event,setEvent]=useState(null),[dnd,setDnd]=useState(false)
  const [sound,changeSound]=useState(()=>localStorage.getItem('kanshan.sound')!=='off')
  const setSound=v=>{localStorage.setItem('kanshan.sound',v?'on':'off');changeSound(v)}
- const elder=useWebSocket('elder',p=>{if(p.type==='ELDER_RENDER'){setView(p);if(p.speech_text)setHistory(h=>[...h,{id:Date.now(),role:'看山',text:p.speech_text}])};if(p.type==='SETTINGS')setDnd(p.dnd)})
+ const elder=useWebSocket('elder',p=>{if(p.type==='ELDER_RENDER'){setView(p);if(p.speech_text)setHistory(h=>[...h,{id:Date.now(),role:'看山',text:p.speech_text,card:p.ui_card?.card_type||'NONE',item:p.ui_card?.item||null,at:new Date().toISOString()}])};if(p.type==='SETTINGS')setDnd(p.dnd)})
  const child=useWebSocket('child',p=>{
   if(p.type==='SNAPSHOT'){setData(p);setEvent(p.events.find(x=>x.status!=='RESOLVED')||null)}
   if(p.type==='SOS_ALERT'){setEvent(p);setData(d=>({...d,events:merge(d.events,p)}))}
@@ -29,7 +29,7 @@ function App(){
  })
  useEffect(()=>{if(view.ui_card?.card_type==='SOS_ALERT')setPage('home')},[view])
  const act=useCallback((action,payload={})=>elder.send({type:'UI_ACTION',action,payload}),[elder.send])
- const sendMessage=useCallback(p=>{const ok=elder.send(p);if(ok&&p.type==='USER_MESSAGE')setHistory(h=>[...h,{id:Date.now(),role:'您说',text:p.text}]);return ok},[elder.send])
+ const sendMessage=useCallback(p=>{const ok=elder.send(p);if(ok&&p.type==='USER_MESSAGE')setHistory(h=>[...h,{id:Date.now(),role:'您说',text:p.text,card:'ASK',at:new Date().toISOString()}]);return ok},[elder.send])
  return <div className="shell">
   <DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
   <nav className="page-nav" aria-label="主要页面">{pages.map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav>
