@@ -1,0 +1,47 @@
+.toolbar.medication-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: clamp(14px, 3vw, 24px);
+}
+.toolbar.medication-panel[hidden] { display: none; }
+.medication-panel h2, .medication-panel h3, .medication-panel p { margin: 0; }
+.medication-panel h2 { display: flex; align-items: center; gap: 8px; font-size: 1.28rem; }
+.medication-panel h3 { font-size: 1.05rem; }
+.medication-panel .medication-note { color: var(--review-muted, var(--muted)); font-size: .94rem; line-height: 1.55; }
+.medication-presets, .medication-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.medication-panel button { min-height: 44px; }
+.toolbar.medication-panel button[aria-pressed="true"], .toolbar.medication-panel .medication-save {
+  background: var(--review-accent-deep, #1f5648);
+  color: #fff;
+}
+.medication-form { display: grid; gap: 12px; padding-block: 12px; border-block: 1px solid var(--review-line, var(--line)); }
+.medication-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; }
+.medication-fields label { display: grid; align-content: start; min-width: 0; gap: 4px; }
+.medication-fields input, .medication-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--review-line, var(--line));
+  border-radius: 9px;
+  background: var(--review-paper, white);
+  color: inherit;
+  font: inherit;
+}
+.medication-fields :focus-visible, .medication-panel button:focus-visible {
+  outline: 2px solid var(--review-accent-deep, #1f5648);
+  outline-offset: 2px;
+}
+.medication-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.medication-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--review-line, var(--line));
+}
+.medication-list small { display: block; margin-top: 4px; color: var(--review-muted, var(--muted)); }
+.medication-list strong { overflow-wrap: anywhere; }
