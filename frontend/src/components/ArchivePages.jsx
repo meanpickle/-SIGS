@@ -3,11 +3,12 @@ import usePreferredVoice from '../hooks/usePreferredVoice'
 import {speak,stopSpeech} from '../speech'
 import {publicDemo} from '../publicDemo'
 import {conversations, byTopic, playbackLog, routineLog, clockOf} from '../lib/organize'
+import LifeStories from './LifeStories'
 
-export default function ArchivePages({page,data,history,back}) {
+export default function ArchivePages({page,data,history,storyTab,back}) {
  const [query,setQuery]=useState(''),[selected,setSelected]=useState(null),[notice,setNotice]=useState('')
  const [shelf,setShelf]=useState('talk'),[openThread,setOpenThread]=useState(null)
- const voice=usePreferredVoice(publicDemo,text=>{setQuery(text);setNotice('')},()=>{},(message,partial)=>{
+ const voice=usePreferredVoice(publicDemo&&page==='history',text=>{setQuery(text);setNotice('')},()=>{},(message,partial)=>{
   setNotice(message)
   if(partial)setQuery(value=>value||partial)
  })
@@ -26,7 +27,7 @@ export default function ArchivePages({page,data,history,back}) {
  useEffect(()=>()=>stopSpeech(),[page])
  useEffect(()=>{if(page!=='history')voice.stop(false)},[page])
  function readStory(){speak(story.summary)}
- return <section className="archive-page"><header><h1>{{history:'查聊天记录',events:'事件档案',stories:'我的人生故事'}[page]}</h1><button onClick={back}>← 回去和看山聊聊</button></header>
+ return <section className={publicDemo&&page==='stories'?'archive-page story-archive':'archive-page'}><header><h1>{{history:'查聊天记录',events:'事件档案',stories:'我的人生故事'}[page]}</h1><button onClick={back}>← 回去和看山聊聊</button></header>
  {page==='history'&&(detail
   ?<div className="thread-detail"><button className="thread-back" onClick={()=>setOpenThread(null)}>← 回到记录目录</button><small>{detail.topic} · {clockOf(detail.at)}</small><h2>{detail.title}</h2><div className="thread-flow">{detail.turns.map((m,i)=><p key={i} className={m.role==='您说'?'mine':'his'}><strong>{m.role}</strong>{m.text}</p>)}</div><button className="return" onClick={back}>就这件事再聊聊</button></div>
   :<><div className="shelf-tabs" role="tablist"><button role="tab" aria-selected={shelf==='talk'} onClick={()=>setShelf('talk')}>聊过的话题{threads.length?' · '+threads.length:''}</button><button role="tab" aria-selected={shelf==='play'} onClick={()=>setShelf('play')}>听过的节目{plays.length?' · '+plays.length:''}</button><button role="tab" aria-selected={shelf==='note'} onClick={()=>setShelf('note')}>提醒与求助{routines.length?' · '+routines.length:''}</button></div>
@@ -39,6 +40,6 @@ export default function ArchivePages({page,data,history,back}) {
  {page==='events'&&<>{plans.length>0&&<section><h2>聊天里提到的安排</h2><p>这里记录您提到的时间和事项。</p>{plans.map(plan=><article className="note-row" key={plan.id}><small>{plan.when}</small><strong>{plan.title}</strong></article>)}</section>}
  {events.map((item,index)=><article key={index}><small>{item.remind_time||item.created_at}</small><h2>{item.title||'向家人求助'}</h2><p>{item.trigger_text}</p><strong>{statuses[item.status]||item.status}</strong></article>)}
  {!events.length&&!plans.length&&<p>暂时没有记下的事。可以和看山说「明天下午三点，我要去医院复查」。</p>}</>}
- {page==='stories'&&(story?<div className="story-layout"><nav aria-label="故事章节"><h2>想读哪一章？</h2>{stories.map(item=><button key={item.id} aria-pressed={story.id===item.id} onClick={()=>{stopSpeech();setSelected(item.id)}}>{item.title}</button>)}</nav><article><h2>{story.title}</h2>{story.source_quote&&<blockquote>我的原话<p>“{story.source_quote}”</p></blockquote>}<small>看山帮我整理的故事</small><p>{story.summary}</p><div className="story-actions">{!publicDemo&&<><button onClick={readStory}>读给我听</button><button onClick={()=>stopSpeech()}>停止朗读</button></>}<button onClick={back}>我还想讲讲</button></div>{!publicDemo&&<a href="/api/export/memories?scope=elder&format=md" download>下载我的故事</a>}</article></div>:<p>王奶奶，讲讲年轻时的故事吧，我帮您慢慢整理。</p>)}
+ {page==='stories'&&(publicDemo?<LifeStories archived={stories} initialTab={storyTab}/>:story?<div className="story-layout"><nav aria-label="故事章节"><h2>想读哪一章？</h2>{stories.map(item=><button key={item.id} aria-pressed={story.id===item.id} onClick={()=>{stopSpeech();setSelected(item.id)}}>{item.title}</button>)}</nav><article><h2>{story.title}</h2>{story.source_quote&&<blockquote>我的原话<p>“{story.source_quote}”</p></blockquote>}<small>看山帮我整理的故事</small><p>{story.summary}</p><div className="story-actions"><button onClick={readStory}>读给我听</button><button onClick={()=>stopSpeech()}>停止朗读</button><button onClick={back}>我还想讲讲</button></div><a href="/api/export/memories?scope=elder&format=md" download>下载我的故事</a></article></div>:<p>王奶奶，讲讲年轻时的故事吧，我帮您慢慢整理。</p>)}
  </section>
 }

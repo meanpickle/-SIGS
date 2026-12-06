@@ -18,6 +18,7 @@ function utc(){return new Date().toISOString().replace('T',' ').slice(0,19)}
 function merge(list,r){let old=list.find(x=>x.id===r.id);return [{created_at:utc(),...old,...r},...list.filter(x=>x.id!==r.id)]}
 function App(){
  const [page,setPage]=useState('home'),[history,setHistory]=useState([])
+ const [storyTab,setStoryTab]=useState('read')
  const [view,setView]=useState(initial),[data,setData]=useState(blank),[event,setEvent]=useState(null),[dnd,setDnd]=useState(false)
  const [familyOpen,setFamilyOpen]=useState(false)
  const familyPanel=useRef(null)
@@ -50,17 +51,21 @@ function App(){
   panel.open=true
   panel.querySelector('summary').focus()
  }
+ function navigate(key, storyView='read'){
+  if(key==='stories')setStoryTab(storyView)
+  setPage(key)
+ }
  const navigation=<nav className="page-nav" aria-label="主要页面">{pages.map(([key,label,short])=>publicDemo&&key==='home'?null:
-  <button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{publicDemo?(short||label):label}</button>)}</nav>
+  <button key={key} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{publicDemo?(short||label):label}</button>)}</nav>
  return <div className={publicDemo?'shell review-shell':'shell'} data-review-page={publicDemo?page:undefined}>
   <DemoToolbar afternoonCare={publicDemo?afternoonCare:undefined} navigation={publicDemo?navigation:undefined}
    onHome={publicDemo?()=>setPage('home'):undefined} isHome={page==='home'} {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
   {!publicDemo&&navigation}
   <main>
-   <div hidden={page!=='home'}><ElderView active={page==='home'} archived={demo.archived} openArchive={setPage}
+   <div hidden={page!=='home'}><ElderView active={page==='home'} archived={demo.archived} openArchive={key=>navigate(key,'saved')}
     {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage,openFamily,familyOpen}}/></div>
    {page==='knowledge'&&<KnowledgeSearch/>}
-   {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}
+   {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} storyTab={storyTab} back={()=>setPage('home')}/>}
    <details id="family-notes" className="family-panel" ref={familyPanel} onToggle={e=>setFamilyOpen(e.currentTarget.open)} open={activeEvent||undefined}>
     <summary onClick={()=>{
       if(publicDemo&&page==='home'&&familyPanel.current.open&&!activeEvent){
@@ -69,7 +74,7 @@ function App(){
     }}>家人手记与求助处理</summary><ChildView {...{data,event,online:child.online,send:child.send}}/>
    </details>
   </main>
-  {publicDemo&&<p className="demo-note">家庭演示数据只在当前页面保留。在线问答和搜索会发送您输入的文字，请勿填写个人信息。</p>}
+  {publicDemo&&<p className="demo-note">演示聊天和家人手记只在当前页面保留。在线问答和搜索会发送您输入的文字，请勿填写个人信息。</p>}
   <footer className="page-foot">看山伴老 <span>·</span> 家庭双屏演示</footer>
  </div>
 }
