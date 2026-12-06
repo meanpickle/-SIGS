@@ -71,8 +71,10 @@ export function usePublicDemo(onElder, onChild) {
   const event = useRef(null)
   const reminder = useRef(null)
   const previousTurn = useRef(null)
+  const archiveContext = useRef({})
   const sequence = useRef(0)
   const [revision, setRevision] = useState(0)
+  const [archived, setArchived] = useState(null)
 
   const show = useCallback((speech_text, card_type = 'QUICK_MENU', card = {}, extra = {}) => {
     current.current.onElder({type: 'ELDER_RENDER', pet_mood: 'idle', speech_text,
@@ -136,7 +138,9 @@ export function usePublicDemo(onElder, onChild) {
     }
     if (packet.type === 'USER_MESSAGE') {
       if (request.current || event.current && event.current.status !== 'RESOLVED') return false
-      const {plans, stories} = archiveInput(packet.text)
+      const {plans, stories, context} = archiveInput(packet.text, new Date(), archiveContext.current)
+      archiveContext.current = context
+      setArchived(plans.length || stories.length ? {plans: plans.length, stories: stories.length} : null)
       for (const plan of plans) feed('PLAN', {...plan, id: ++sequence.current, created_at: timestamp()})
       for (const story of stories) feed('PRIVATE_STORY', {...story, id: ++sequence.current, created_at: timestamp()})
       const controller = new AbortController()
@@ -173,6 +177,8 @@ export function usePublicDemo(onElder, onChild) {
       request.current = null
       reminder.current = event.current = null
       previousTurn.current = null
+      archiveContext.current = {}
+      setArchived(null)
       current.current.onChild({type: 'SNAPSHOT', life_stories: [], private_stories: [], plans: [], memories: [], reminders: [], events: []})
       current.current.onElder({type: 'SETTINGS', dnd: false})
       setRevision(value => value + 1)
@@ -194,5 +200,5 @@ export function usePublicDemo(onElder, onChild) {
     }
   }
 
-  return {elder: {online: true, send: sendElder}, child: {online: true, send: sendChild}, command, revision}
+  return {elder: {online: true, send: sendElder}, child: {online: true, send: sendChild}, command, revision, archived}
 }

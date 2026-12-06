@@ -7,7 +7,7 @@ import {speak,speakWithSystem,stopSpeech} from '../speech'
 import {demoRequest,publicDemo} from '../publicDemo'
 import '../../../docs/room/scene.js'
 const labels={song:['music','点歌听曲'],story:['book','听评书小说'],opera:['tv','看戏曲电视']}
-export default function ElderView({view,dnd,online,send,act,sound,setSound,active}){
+export default function ElderView({view,dnd,online,send,act,sound,setSound,active,archived,openArchive}){
  const [typing,setTyping]=useState(false),[draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false)
  const [audio,setAudio]=useState(null),[audioState,setAudioState]=useState(''),[reading,setReading]=useState(false)
  const [failedTicket,setFailedTicket]=useState(null),[systemNotice,setSystemNotice]=useState('')
@@ -107,6 +107,10 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>}
  <div className="conversation">
  <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||(voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别刚才的话…':'慢慢说，我在听。')):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
+ {archived&&<div className="chat-ideas" aria-live="polite">
+   {archived.plans>0&&<button onClick={()=>openArchive('events')}>已记下 {archived.plans} 项安排 · 查看事件档案</button>}
+   {archived.stories>0&&<button onClick={()=>openArchive('stories')}>已记下 {archived.stories} 段往事 · 查看人生故事</button>}
+ </div>}
  {publicDemo&&sound&&!dnd&&!waiting&&!voice.listening&&(audio?
    <audio controls autoPlay src={audio} aria-label="朗读看山的回答" onPlay={()=>setReading(true)} onPause={()=>setReading(false)} onEnded={()=>setReading(false)} onError={()=>{setAudio(null);setReading(false);setFailedTicket(view.speechTicket)}}/>:
    view.sampleSpeech?<button className="return" onClick={playSample}>试听看山的问候</button>:
