@@ -40,9 +40,10 @@ function App(){
  useEffect(()=>{if(view.ui_card?.card_type==='SOS_ALERT')setPage('home')},[view])
  const act=useCallback((action,payload={})=>elder.send({type:'UI_ACTION',action,payload}),[elder.send])
  const sendMessage=useCallback(p=>{const ok=elder.send(p);if(ok&&p.type==='USER_MESSAGE')setHistory(h=>[...h,{id:Date.now(),role:'您说',text:p.text,card:'ASK',at:new Date().toISOString()}]);return ok},[elder.send])
- function demoCommand(route){
-  if(route==='reset'){setHistory([]);setPage('home');familyPanel.current.open=false}
-  demo.command(route)
+ function afternoonCare(){
+  const shown=demo.showAfternoonCare()
+  if(shown)setPage('home')
+  return shown
  }
  function openFamily(){
   const panel=familyPanel.current
@@ -52,11 +53,11 @@ function App(){
  const navigation=<nav className="page-nav" aria-label="主要页面">{pages.map(([key,label,short])=>publicDemo&&key==='home'?null:
   <button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{publicDemo?(short||label):label}</button>)}</nav>
  return <div className={publicDemo?'shell review-shell':'shell'} data-review-page={publicDemo?page:undefined}>
-  <DemoToolbar demoCommand={publicDemo?demoCommand:undefined} navigation={publicDemo?navigation:undefined}
+  <DemoToolbar afternoonCare={publicDemo?afternoonCare:undefined} navigation={publicDemo?navigation:undefined}
    onHome={publicDemo?()=>setPage('home'):undefined} isHome={page==='home'} {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
   {!publicDemo&&navigation}
   <main>
-   <div hidden={page!=='home'}><ElderView key={demo.revision} active={page==='home'} archived={demo.archived} openArchive={setPage}
+   <div hidden={page!=='home'}><ElderView active={page==='home'} archived={demo.archived} openArchive={setPage}
     {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage,openFamily,familyOpen}}/></div>
    {page==='knowledge'&&<KnowledgeSearch/>}
    {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}
