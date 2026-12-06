@@ -6,7 +6,9 @@ import DemoToolbar from './components/DemoToolbar'
 import useWebSocket from './hooks/useWebSocket'
 import './style.css'
 import ArchivePages from './components/ArchivePages'
+import KnowledgeSearch from './components/KnowledgeSearch'
 import './large-ui.css'
+const pages=[['home','陪伴首页'],['history','查聊天记录'],['events','事件档案'],['stories','我的人生故事'],['knowledge','查资料']]
 const blank={life_stories:[],memories:[],reminders:[],events:[]}
 const initial={pet_mood:'idle',speech_text:'正在连接本机陪伴室。',ui_card:{card_type:'NONE',title:'',buttons:[]}}
 function utc(){return new Date().toISOString().replace('T',' ').slice(0,19)}
@@ -28,7 +30,18 @@ function App(){
  useEffect(()=>{if(view.ui_card?.card_type==='SOS_ALERT')setPage('home')},[view])
  const act=useCallback((action,payload={})=>elder.send({type:'UI_ACTION',action,payload}),[elder.send])
  const sendMessage=useCallback(p=>{const ok=elder.send(p);if(ok&&p.type==='USER_MESSAGE')setHistory(h=>[...h,{id:Date.now(),role:'您说',text:p.text}]);return ok},[elder.send])
- return <div className="shell"><DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/><nav className="page-nav" aria-label="主要页面">{[['home','陪伴首页'],['history','查聊天记录'],['events','事件档案'],['stories','我的人生故事']].map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav><main><div hidden={page!=='home'}><ElderView {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>{page!=='home'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}<details className="family-panel" open={event&&event.status!=='RESOLVED'?true:undefined}><summary>家人手记与求助处理</summary><ChildView {...{data,event,online:child.online,send:child.send}}/></details></main><footer className="page-foot">看山伴老 <span>·</span> 家庭双屏演示</footer></div>
+ return <div className="shell">
+  <DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
+  <nav className="page-nav" aria-label="主要页面">{pages.map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav>
+  <main>
+   <div hidden={page!=='home'}><ElderView {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>
+   {page==='knowledge'&&<KnowledgeSearch/>}
+   {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}
+   <details className="family-panel" open={event&&event.status!=='RESOLVED'?true:undefined}>
+    <summary>家人手记与求助处理</summary><ChildView {...{data,event,online:child.online,send:child.send}}/>
+   </details>
+  </main>
+  <footer className="page-foot">看山伴老 <span>·</span> 家庭双屏演示</footer>
+ </div>
 }
 createRoot(document.getElementById('root')).render(<App/>)
-
