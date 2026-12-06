@@ -39,12 +39,7 @@
     .chat-form button:disabled { background: #687d9f; cursor: default; }
     .chat-reply { background: #fff; border: 1px solid #d5dfef; border-radius: 8px; padding: 16px; white-space: pre-wrap; }
     .chat-note { color: #405473; }
-    .update-notice { position: sticky; top: 0; z-index: 2; background: #e7efff; border: 1px solid #b6caed; border-radius: 8px; margin-top: 12px; padding: 12px 16px; }
-    .update-notice div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-    .update-notice button { background: #234994; color: white; border: 0; border-radius: 6px; padding: 7px 13px; cursor: pointer; font: inherit; font-weight: 650; }
-    .update-notice button:focus-visible { outline: 3px solid #234994; outline-offset: 3px; }
   </style>
-  <script type="module" src="./site-update.js"></script>
   <script type="module" src="./chat.js"></script>
   <script type="module" src="./room/scene.js"></script>
 </head>
@@ -53,9 +48,6 @@
     <strong>看山伴老</strong>
     <a href="https://github.com/meanpickle/-SIGS">GitHub 项目</a>
   </header>
-  <aside id="site-update" class="wrap update-notice" aria-label="网站更新" hidden>
-    <div><p role="status">网站有新版本。</p><button type="button">载入新版</button></div>
-  </aside>
   <main class="wrap">
     <section class="hero" aria-labelledby="title">
       <div>
@@ -68,7 +60,8 @@
     <section id="try-chat" class="section" aria-labelledby="chat-heading">
       <h2 id="chat-heading">和看山聊一句</h2>
       <p class="chat-note">问题会发给知乎直答。请只输入日常问题，避免填写个人信息。公开演示每天共可试用 2 次。</p>
-      <form id="kanshan-chat" class="chat-form">
+      <kanshan-reply-voice id="reply-voice" sample="您好，我是看山。我刚泡了一杯茶，咱们坐下来，慢慢聊。"></kanshan-reply-voice>
+      <form id="kanshan-chat" class="chat-form" data-service="https://kanshan-replies.pczhou561.chatgpt.site">
         <label for="kanshan-question">您想问什么？</label>
         <textarea id="kanshan-question" name="question" maxlength="200" required
           placeholder="例如：月亮为什么有时圆、有时弯？"></textarea>
