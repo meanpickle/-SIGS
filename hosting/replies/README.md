@@ -1,6 +1,6 @@
 # 看山伴老公网服务
 
-GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kanshan-companion-api.pages.dev` 调用 Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天两次，资料查询每天三十次，额度各自计算。
+GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kanshan-companion-api.pages.dev` 调用 Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天一百次，资料查询每天三十次，额度各自计算。
 
 在 Cloudflare Worker 的 **Settings → Variables and Secrets** 填写以下配置并部署。添加密钥前，现有知乎直答继续接收问答。
 

@@ -1,6 +1,6 @@
 const siteOrigin = 'https://kanshanforold.ccwu.cc'
 const allowedOrigins = new Set([siteOrigin, 'http://kanshanforold.ccwu.cc'])
-const replyDailyLimit = 2
+const replyDailyLimit = 100
 const searchDailyLimit = 30
 const dashscopeSpeechDailyLimit = 6
 const searchSources = new Map([['zhihu', 'zhihu_search'], ['web', 'global_search']])
