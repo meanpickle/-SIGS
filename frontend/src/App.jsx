@@ -34,7 +34,7 @@ function App(){
   <DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
   <nav className="page-nav" aria-label="主要页面">{pages.map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav>
   <main>
-   <div hidden={page!=='home'}><ElderView {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>
+   <div hidden={page!=='home'}><ElderView active={page==='home'} {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>
    {page==='knowledge'&&<KnowledgeSearch/>}
    {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}
    <details className="family-panel" open={event&&event.status!=='RESOLVED'?true:undefined}>
