@@ -2,7 +2,15 @@
 
 GitHub Pages 的问答和查资料调用 Cloudflare Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天两次，资料查询每天三十次，额度各自计算。
 
-问答添加 Worker Secret `GLM_API_KEY` 即启用智谱 GLM。可用 `GLM_MODEL` 覆盖默认模型 `glm-4.7-flash`。添加密钥前，现有知乎直答继续接收问答。搜索需要 `ZHIHU_ACCESS_SECRET`，由后端调用同一开放平台的知乎站内搜索和全网搜索。两个服务凭据都存放在 Worker，浏览器只发送用户当次的内容。
+在 Cloudflare Worker 的 **Settings → Variables and Secrets** 填写以下配置并部署。添加密钥前，现有知乎直答继续接收问答。
+
+| 变量 | 类型 | 填写内容 |
+| --- | --- | --- |
+| `GLM_BASE_URL` | Text | OpenAI 兼容接口的 HTTPS 地址。可填 API 基础地址或完整的 `/chat/completions` 地址，默认为 `https://open.bigmodel.cn/api/paas/v4`。 |
+| `GLM_API_KEY` | Secret | API 服务商提供的密钥。 |
+| `GLM_MODEL` | Text | 服务商提供的模型名称，默认为 `glm-4.7-flash`。 |
+
+搜索需要 `ZHIHU_ACCESS_SECRET`，由后端调用同一开放平台的知乎站内搜索和全网搜索。两个服务凭据都存放在 Worker，浏览器只发送用户当次的内容。
 
 部署时，以 `worker/index.mjs` 更新生产 Wrangler 配置的入口，保留 `fetch_redirect_error` 和现有 D1 绑定。新环境可用 `drizzle/0000_reply_quota.sql` 初始化数据库。部署后用 `/health` 确认 `replyProvider`、`searchReady` 与 `teamSpeech`。
 

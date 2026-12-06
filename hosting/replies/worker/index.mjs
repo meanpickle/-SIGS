@@ -104,8 +104,20 @@ async function readSpeech(request, env, origin) {
 
 function replyProvider(env) {
   if (!env.DB) return null
-  if (env.GLM_API_KEY) return 'glm'
+  if (env.GLM_API_KEY?.trim()) return 'glm'
   return env.ZHIHU_ACCESS_SECRET ? 'zhihu' : null
+}
+
+function glmEndpoint(env) {
+  try {
+    const url = new URL(env.GLM_BASE_URL?.trim() || 'https://open.bigmodel.cn/api/paas/v4')
+    if (url.protocol !== 'https:' || url.username || url.password || url.hash) return null
+    const path = url.pathname.replace(/\/+$/, '')
+    url.pathname = path.endsWith('/chat/completions') ? path : `${path}/chat/completions`
+    return url
+  } catch {
+    return null
+  }
 }
 
 function reserveSlot(db, limit, category = '') {
@@ -120,6 +132,10 @@ function reserveSlot(db, limit, category = '') {
 async function getReply(env, question, origin) {
   const provider = replyProvider(env)
   if (!provider) return json({error: '问答服务还在准备中。'}, 503, origin)
+  const useGLM = provider === 'glm'
+  const url = useGLM ? glmEndpoint(env) : 'https://developer.zhihu.com/v1/chat/completions'
+  if (!url) return json({error: '模型地址格式有误，请配置有效的 HTTPS 地址。'}, 503, origin)
+
   try {
     const slot = await reserveSlot(env.DB, replyDailyLimit)
     if (!slot) return json({error: '今天的公开试用次数已用完，请明天再试。'}, 429, origin)
@@ -127,11 +143,9 @@ async function getReply(env, question, origin) {
     return json({error: '问答服务暂时不可用，请稍后再试。'}, 503, origin)
   }
 
-  const useGLM = provider === 'glm'
   const providerName = useGLM ? '智谱 GLM' : '知乎直答'
-  const url = useGLM ? 'https://open.bigmodel.cn/api/paas/v4/chat/completions' : 'https://developer.zhihu.com/v1/chat/completions'
   const headers = {
-    Authorization: `Bearer ${useGLM ? env.GLM_API_KEY : env.ZHIHU_ACCESS_SECRET}`,
+    Authorization: `Bearer ${useGLM ? env.GLM_API_KEY.trim() : env.ZHIHU_ACCESS_SECRET}`,
     'Content-Type': 'application/json',
   }
   if (!useGLM) headers['X-Request-Timestamp'] = String(Math.floor(Date.now() / 1000))
@@ -140,7 +154,7 @@ async function getReply(env, question, origin) {
     {role: 'system', content: '你是陪伴助手看山。请用朴实中文和长辈交流，直接回答问题，通常用两到四句话。不确定就说明。对健康或求助问题，不诊断、不建议调整药物、不声称已联系家人或急救。'},
     {role: 'user', content: question},
   ]}
-  if (useGLM) {
+  if (useGLM && url.origin === 'https://open.bigmodel.cn') {
     request.max_tokens = 1024
     if (/^glm-(?:4\.[5-9]|[5-9])/.test(model)) request.thinking = {type: 'disabled'}
   }
@@ -231,7 +245,8 @@ export default {
     const origin = request.headers.get('Origin')
     if (pathname === '/health' && request.method === 'GET') {
       const provider = replyProvider(env)
-      return json({ready: Boolean(provider), replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
+      const ready = Boolean(provider && (provider !== 'glm' || glmEndpoint(env)))
+      return json({ready, replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
         teamSpeech: speechConfigured(env)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
