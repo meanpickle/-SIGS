@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import Icon from './Icon'
 import MediaPlayer from './MediaPlayer'
 import ProgramList from './ProgramList'
-import useVoice from '../hooks/useVoice'
+import usePreferredVoice from '../hooks/usePreferredVoice'
 import {speak,speakWithSystem,stopSpeech} from '../speech'
 import {demoRequest,publicDemo} from '../publicDemo'
 import '../../../docs/room/scene.js'
@@ -21,7 +21,7 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
   if(send({type:'USER_MESSAGE',text:txt.trim()})){setWaiting(true);clearTimeout(waitTimer.current);waitTimer.current=setTimeout(()=>setWaiting(false),150000);setDraft('');setTyping(false);setNotice('')}
   else {setDraft(txt);setTyping(true);setNotice('暂时无法发送，文字已保留，请稍后重试。')}
  }
- const voice=useVoice(sayText,enabled=>act('LISTENING',{enabled}),(message,partial)=>{
+ const voice=usePreferredVoice(publicDemo,sayText,enabled=>act('LISTENING',{enabled}),(message,partial)=>{
    const keyboard=/Win/i.test(navigator.platform)
      ? ' 也可以在输入框按 Win + H 听写。'
      : ' 也可以使用设备键盘上的听写功能。'
@@ -127,9 +127,12 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  {kind==='KNOWLEDGE'&&<div className="knowledge"><b>{c.title}</b>{c.url&&<a href={c.url} target="_blank" rel="noreferrer">查看科普出处 ↗<small>{c.source}</small></a>}</div>}
  {kind!=='QUICK_MENU'&&<button className="return" onClick={()=>act('MENU')}>返回节目菜单 <Icon name="arr"/></button>}
  </div></>}
- <div className="input-area">{notice&&<div role="status" className="notice">{notice}</div>}
+ <div className="input-area">{notice&&<div role="status" className="notice">{notice}
+  {window.self!==window.top&&<p><a href={location.href} target="_blank" rel="noopener">在浏览器新窗口打开麦克风</a></p>}
+ </div>}
  {typing&&!urgent&&<form onSubmit={e=>{e.preventDefault();voice.stop(false);sayText(draft)}}><input aria-label="输入想说的话" ref={input} maxLength={publicDemo?200:3000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="把想说的话写在这里…" /><button disabled={!draft.trim()||!online||waiting} className="solid">发送</button></form>}
- {!urgent&&<div className="talk-row"><button className={'talk '+(voice.listening?'listening':'')} disabled={!online||waiting||voice.phase==='starting'||voice.phase==='finishing'} onClick={toggleVoice}><Icon name="mic" size={32}/>{voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别…':voice.listening?'说好了，发送':'点一下，说话'}</button><button className="type-btn" disabled={!online} onClick={()=>{voice.stop(false);setNotice('');setTyping(!typing)}}><Icon name="keyboard" size={28}/>{typing?'收起':'我想打字'}</button></div>}
+ {!urgent&&<><div className="talk-row"><button className={'talk '+(voice.listening?'listening':'')} disabled={!online||waiting||voice.phase==='starting'||voice.phase==='finishing'} onClick={toggleVoice}><Icon name="mic" size={32}/>{voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别…':voice.listening?'说好了，发送':'点一下，说话'}</button><button className="type-btn" disabled={!online} onClick={()=>{voice.stop(false);setNotice('');setTyping(!typing)}}><Icon name="keyboard" size={28}/>{typing?'收起':'我想打字'}</button></div>
+ {voice.cloud&&<p className="demo-note">语音由在线服务转成文字，每次最多 18 秒。</p>}</>}
  </div></section>
 }
 

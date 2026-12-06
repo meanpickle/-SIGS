@@ -10,7 +10,10 @@ let reviewCode = ''
 export function setReviewCode(value) { reviewCode = value.trim() }
 
 export async function demoRequest(path, body, signal) {
-  const request = body ? {
+  const request = body instanceof Blob ? {
+    method: 'POST', headers: {'Content-Type': body.type, ...(reviewCode && {'X-Review-Code': reviewCode})},
+    body,
+  } : body ? {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({...body, ...(reviewCode && {reviewCode})}),
   } : {}
@@ -21,6 +24,12 @@ export async function demoRequest(path, body, signal) {
   if (response.ok) return response
   const error = await response.json().catch(() => ({}))
   throw new Error(error.error || '在线服务暂时不可用，请稍后再试。')
+}
+
+export async function transcribeDemo(wav, signal) {
+  const response = await demoRequest('/api/transcribe', wav, AbortSignal.any([signal, AbortSignal.timeout(35000)]))
+  const {text} = await response.json()
+  return typeof text === 'string' ? text.trim() : ''
 }
 
 export function readDemoHealth(signal) {

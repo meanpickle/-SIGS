@@ -1,5 +1,5 @@
 import React, {useEffect, useState, useMemo} from 'react'
-import useVoice from '../hooks/useVoice'
+import usePreferredVoice from '../hooks/usePreferredVoice'
 import {speak,stopSpeech} from '../speech'
 import {publicDemo} from '../publicDemo'
 import {conversations, byTopic, playbackLog, routineLog, clockOf} from '../lib/organize'
@@ -7,7 +7,7 @@ import {conversations, byTopic, playbackLog, routineLog, clockOf} from '../lib/o
 export default function ArchivePages({page,data,history,back}) {
  const [query,setQuery]=useState(''),[selected,setSelected]=useState(null),[notice,setNotice]=useState('')
  const [shelf,setShelf]=useState('talk'),[openThread,setOpenThread]=useState(null)
- const voice=useVoice(text=>{setQuery(text);setNotice('')},()=>{},(message,partial)=>{
+ const voice=usePreferredVoice(publicDemo,text=>{setQuery(text);setNotice('')},()=>{},(message,partial)=>{
   setNotice(message)
   if(partial)setQuery(value=>value||partial)
  })
@@ -30,7 +30,7 @@ export default function ArchivePages({page,data,history,back}) {
  {page==='history'&&(detail
   ?<div className="thread-detail"><button className="thread-back" onClick={()=>setOpenThread(null)}>← 回到记录目录</button><small>{detail.topic} · {clockOf(detail.at)}</small><h2>{detail.title}</h2><div className="thread-flow">{detail.turns.map((m,i)=><p key={i} className={m.role==='您说'?'mine':'his'}><strong>{m.role}</strong>{m.text}</p>)}</div><button className="return" onClick={back}>就这件事再聊聊</button></div>
   :<><div className="shelf-tabs" role="tablist"><button role="tab" aria-selected={shelf==='talk'} onClick={()=>setShelf('talk')}>聊过的话题{threads.length?' · '+threads.length:''}</button><button role="tab" aria-selected={shelf==='play'} onClick={()=>setShelf('play')}>听过的节目{plays.length?' · '+plays.length:''}</button><button role="tab" aria-selected={shelf==='note'} onClick={()=>setShelf('note')}>提醒与求助{routines.length?' · '+routines.length:''}</button></div>
-  {shelf==='talk'&&<><p>王奶奶，想找哪次聊天？说个人名或一件事就行。</p><div className="archive-search"><input aria-label="查找聊天记录" placeholder="输入想找的人或事情" value={query} onChange={e=>setQuery(e.target.value)}/><button onClick={voice.start}>{voice.listening?'说完了':'说话找找'}</button></div><p role="status">{notice||voice.heard||'聊过的话按话题收在一起，点开能看全文。'}</p>
+  {shelf==='talk'&&<><p>王奶奶，想找哪次聊天？说个人名或一件事就行。</p><div className="archive-search"><input aria-label="查找聊天记录" placeholder="输入想找的人或事情" value={query} onChange={e=>setQuery(e.target.value)}/><button disabled={['starting','finishing'].includes(voice.phase)} onClick={()=>{setNotice('');voice.start()}}>{voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别…':voice.listening?'说完了':'说话找找'}</button></div><p role="status">{notice||voice.heard||(voice.cloud?'语音由在线服务转成搜索词。':'聊过的话按话题收在一起，点开能看全文。')}</p>
    {groups.map(g=><section className="topic-group" key={g.topic}><h2>{g.topic}<span>{g.items.length} 次</span></h2>{g.items.map(t=><article className="thread-card" key={t.id}><div><h3>{t.title}</h3><small>{clockOf(t.at)} · {t.turns.filter(m=>m.role==='您说').length} 个问题</small></div><button onClick={()=>setOpenThread(t.id)}>看看说了什么</button></article>)}</section>)}
    {!groups.length&&<p>{needle?'没找到这件事，换个词试试。':'还没有聊过的话题。回去和看山说几句，这里就会记上。'}</p>}</>}
   {shelf==='play'&&<><p>这些是您听过的节目。</p>{plays.map(p=><article className="play-row" key={p.id}><div><h3>{p.title}</h3><small>{clockOf(p.at)}{p.actions>1?' · 操作过 '+p.actions+' 次':''}</small></div></article>)}{!plays.length&&<p>还没有听过节目。回去说一声"点歌听曲"就行。</p>}</>}

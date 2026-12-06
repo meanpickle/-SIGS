@@ -3,6 +3,11 @@ const allowedOrigins = new Set([siteOrigin, 'http://kanshanforold.ccwu.cc'])
 const replyDailyLimit = 100
 const searchDailyLimit = 30
 const dashscopeSpeechDailyLimit = 6
+const publicTranscriptionDailyLimit = 60
+const reviewTranscriptionDailyLimit = 20
+const wavHeaderBytes = 44
+const wavBytesPerSecond = 32000
+const maxRecordingBytes = wavHeaderBytes + 20 * wavBytesPerSecond
 const searchSources = new Map([['zhihu', 'zhihu_search'], ['web', 'global_search']])
 const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -187,6 +192,103 @@ function reserveSlot(db, limit, category = '') {
   `).bind(category ? `${day}:${category}` : day, limit).first()
 }
 
+function transcriptionReady(env) {
+  return Boolean(env.AI && env.DB)
+}
+
+function validRecording(wav) {
+  if (wav.byteLength < wavHeaderBytes + wavBytesPerSecond / 4) return false
+  const header = new DataView(wav.buffer, wav.byteOffset, wav.byteLength)
+  const samplesLength = wav.byteLength - wavHeaderBytes
+  // This endpoint accepts the canonical PCM WAV produced by the recorder.
+  return header.getUint32(0) === 0x52494646 // RIFF
+    && header.getUint32(4, true) === wav.byteLength - 8
+    && header.getUint32(8) === 0x57415645 // WAVE
+    && header.getUint32(12) === 0x666d7420 // fmt
+    && header.getUint32(16, true) === 16
+    && header.getUint16(20, true) === 1 // PCM
+    && header.getUint16(22, true) === 1 // mono
+    && header.getUint32(24, true) === 16000
+    && header.getUint32(28, true) === wavBytesPerSecond
+    && header.getUint16(32, true) === 2 // block alignment
+    && header.getUint16(34, true) === 16
+    && header.getUint32(36) === 0x64617461 // data
+    && header.getUint32(40, true) === samplesLength
+    && samplesLength % 2 === 0
+}
+
+async function readRecording(request) {
+  if (Number(request.headers.get('Content-Length')) > maxRecordingBytes) return null
+  if (!request.body) return new Uint8Array()
+  const reader = request.body.getReader()
+  const buffer = new Uint8Array(maxRecordingBytes)
+  let size = 0
+  try {
+    for (;;) {
+      const {done, value} = await reader.read()
+      if (done) return buffer.subarray(0, size)
+      if (size + value.byteLength > buffer.byteLength) {
+        void reader.cancel().catch(() => {})
+        return null
+      }
+      buffer.set(value, size)
+      size += value.byteLength
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+function base64Recording(wav) {
+  let binary = ''
+  for (let offset = 0; offset < wav.length; offset += 8192) {
+    binary += String.fromCharCode(...wav.subarray(offset, offset + 8192))
+  }
+  return btoa(binary)
+}
+
+async function transcribeRecording(request, env, origin) {
+  if (!transcriptionReady(env)) return json({error: '在线听写尚未配置，可以先打字。'}, 503, origin)
+  const contentType = request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
+  if (contentType !== 'audio/wav') return json({error: '录音格式不受支持，请重新录音。'}, 415, origin)
+  const code = request.headers.get('X-Review-Code')
+  const reviewer = await reviewAccess(code === null ? null : {reviewCode: code}, env)
+  if (reviewer === null) return json({error: '评审体验码无效。'}, 403, origin)
+
+  let wav
+  try {
+    wav = await readRecording(request)
+  } catch {
+    return json({error: '录音没有上传完整，请重试。'}, 400, origin)
+  }
+  if (!wav) return json({error: '录音最长 20 秒，请分段说。'}, 413, origin)
+  if (!validRecording(wav)) return json({error: '没有收到有效的录音，请再说一次。'}, 400, origin)
+
+  try {
+    const limit = reviewer ? quotaLimit(env.REVIEW_TRANSCRIPTION_LIMIT, reviewTranscriptionDailyLimit)
+      : quotaLimit(env.PUBLIC_TRANSCRIPTION_LIMIT, publicTranscriptionDailyLimit)
+    if (!await reserveSlot(env.DB, limit, reviewer ? 'review-transcription' : 'transcription')) {
+      const quota = reviewer ? '评审' : '公开'
+      return json({error: `今天的${quota}听写次数已用完，可以先打字。`}, 429, origin)
+    }
+  } catch {
+    return json({error: '听写服务暂不可用，可以先打字。'}, 503, origin)
+  }
+
+  try {
+    const result = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+      audio: base64Recording(wav), task: 'transcribe', language: 'zh', vad_filter: true,
+    })
+    if (typeof result?.text !== 'string') throw new Error('Invalid transcription')
+    const text = result.text.replace(/[\u0000-\u001f\u007f\s]+/gu, ' ').trim().slice(0, 200)
+      .replace(/[\uD800-\uDBFF]$/u, '')
+    if (!text) return json({error: '没有听清，请再说一次。'}, 422, origin)
+    return json({text}, 200, origin)
+  } catch {
+    return json({error: '在线听写暂不可用，请重试或先打字。'}, 502, origin)
+  }
+}
+
 async function getReply(env, question, origin, reviewer, previous) {
   const provider = replyProvider(env)
   if (!provider) return json({error: '问答服务还在准备中。'}, 503, origin)
@@ -312,20 +414,21 @@ export default {
       const ready = Boolean(provider && (provider !== 'glm' || glmEndpoint(env)))
       const speech = speechProvider(env)
       return json({ready, replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
-        teamSpeech: speech === 'team', speechProvider: speech, reviewReady: Boolean(env.REVIEW_ACCESS_CODE && env.DB)}, 200, origin)
+        teamSpeech: speech === 'team', speechProvider: speech, reviewReady: Boolean(env.REVIEW_ACCESS_CODE && env.DB),
+        transcriptionReady: transcriptionReady(env)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
       return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>看山伴老在线问答</title><main><h1>看山伴老在线问答</h1><p><a href="${siteOrigin}/#try-chat">打开看山伴老的问答页面</a></p></main></html>`, {
         headers: {'Content-Type': 'text/html; charset=utf-8'},
       })
     }
-    if (!['/api/reply', '/api/speech', '/api/knowledge/search'].includes(pathname)) return json({error: '这个网址不存在。'}, 404, origin)
+    if (!['/api/reply', '/api/speech', '/api/knowledge/search', '/api/transcribe'].includes(pathname)) return json({error: '这个网址不存在。'}, 404, origin)
     if (!allowedOrigins.has(origin)) return json({error: '请从看山伴老网站打开此服务。'}, 403, origin)
     if (request.method === 'OPTIONS') {
       return new Response(null, {status: 204, headers: {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'POST',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': pathname === '/api/transcribe' ? 'Content-Type, X-Review-Code' : 'Content-Type',
         'Access-Control-Max-Age': '300',
         Vary: 'Origin',
       }})
@@ -333,6 +436,7 @@ export default {
     if (request.method !== 'POST') return json({error: '请使用网站上的发送按钮。'}, 405, origin)
 
     if (pathname === '/api/speech') return readSpeech(request, env, origin)
+    if (pathname === '/api/transcribe') return transcribeRecording(request, env, origin)
     const input = await readInput(request, 4096).catch(() => null)
     const reviewer = await reviewAccess(input, env)
     if (reviewer === null) return json({error: '评审体验码无效。'}, 403, origin)
