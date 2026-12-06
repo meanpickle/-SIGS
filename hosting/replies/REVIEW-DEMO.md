@@ -6,7 +6,7 @@
 2. 将 `hosting/replies/worker/index.mjs` 部署到现有的 `kanshan-replies` Worker。保留现有 D1 绑定、Secrets 和 Wrangler 兼容标志。线上页面的 API 默认使用 `kanshan-companion-api.pages.dev`，该入口通过服务绑定转发至 Worker。
 3. 在 Worker 中设置 `REVIEW_ACCESS_CODE` Secret。使用独立生成的高熵体验码，通过评审材料私下交付。每个入口的请求次数按北京时间每天重置，公开和评审分别计数。
 4. 如需指定知乎直答，设置 `REPLY_PROVIDER=zhihu`，并验证已有 `ZHIHU_ACCESS_SECRET` 同时具备直答和所需搜索权限。原配置有 `GLM_API_KEY` 且省略 `REPLY_PROVIDER` 时继续使用 GLM 问答，搜索仍走知乎。
-5. 使用团队音色时，设置团队合成服务的 HTTPS 地址 `COSYVOICE_URL`，需要鉴权时配置 `COSYVOICE_TOKEN` Secret。用一条新回答验证合成的 WAV。单独启用百炼默认音色时，团队音色验收仍需实际核对所选 `DASHSCOPE_COSYVOICE_VOICE`。
+5. 按[在线语音说明](README.md#voxcpm2)启动 VoxCPM2 并设置 `VOXCPM_URL` 与 `VOXCPM_TOKEN`。从评审页面发一条新问题，验证回复使用 VoxCPM2 生成可播放的 WAV。沿用 CosyVoice 时使用对应的团队或百炼配置。
 6. 公开问答默认每天 100 次。可用 `PUBLIC_REPLY_LIMIT` 调整，也可单独配置 `PUBLIC_SEARCH_LIMIT`、`PUBLIC_SPEECH_LIMIT` 和对应的 `REVIEW_REPLY_LIMIT`、`REVIEW_SEARCH_LIMIT`、`REVIEW_SPEECH_LIMIT`。Worker 计数独立，上游账户仍可能共享额度。若评委需要可保证的容量，应在供应侧预留额度。
 7. 将 `docs/review-demo/` 发布到 GitHub Pages 后，先从独立浏览器验证 `https://kanshanforold.ccwu.cc/review-demo/`。通过验收再把知乎 AI Works 的「体验」入口指向该路径，并将同一路径和体验码写入评审材料。
 
