@@ -199,5 +199,65 @@
     "license": "Public Domain (recording expired)",
     "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
     "artist": "Arthur Sullivan; Edison Records"
+  },
+  {
+    "id": "la_cucaracha_vocal",
+    "category": "song",
+    "title": "《La Cucaracha》（人声与吉他）",
+    "credit": "Elisa 演唱 · Sean Buss 吉他 · Kenmayer 混音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/La_Cucaracha.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:La_Cucaracha.ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Vocals: Elisa; guitar: Sean Buss; mix: Kenmayer",
+    "change": "Commons 文件页标注为传统歌曲副歌演唱片段；按 CC BY-SA 3.0 标注来源与署名。"
+  },
+  {
+    "id": "las_mananitas_vocal",
+    "category": "song",
+    "title": "《Las Mañanitas》（人声片段）",
+    "credit": "Elisa 演唱 · Kenmayer 混音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Las_Mananitas.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Las_Mananitas.ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Vocals: Elisa; mix: Kenmayer",
+    "change": "Commons 文件页标注为墨西哥生日歌的演唱片段；按 CC BY-SA 3.0 标注来源与署名。"
+  },
+  {
+    "id": "gaelic_song_vocal",
+    "category": "song",
+    "title": "盖尔语民歌《Gaelic Song》",
+    "credit": "Emily Hurst 演唱 · Luke Stodola 录音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Gaelic_song.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gaelic_song.ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Vocals: Emily Hurst; recording: Luke Stodola",
+    "change": "Commons 文件页注明传统盖尔语歌曲及 CC BY-SA 授权。"
+  },
+  {
+    "id": "this_land_vocal",
+    "category": "song",
+    "title": "《This Land Is Your Land》（人声版）",
+    "credit": "Makemi 演唱",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/This_Land_is_Your_Land.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:This_Land_is_Your_Land.ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Vocals: Makemi; lyrics: Woody Guthrie",
+    "change": "Commons 文件页注明由上传者演唱，并列 CC BY-SA 3.0 授权。"
+  },
+  {
+    "id": "mighty_fortress_bass_vocal",
+    "category": "song",
+    "title": "《A Mighty Fortress Is Our God》（男低音演唱）",
+    "credit": "Bastique · 男低音人声",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/A_mighty_fortress_%28Bass_vocals%29.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:A_mighty_fortress_%28Bass_vocals%29.ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Bastique",
+    "change": "Commons 文件页标注为传统圣诗人声录音，并列 CC BY-SA 3.0 授权。"
   }
 ]
