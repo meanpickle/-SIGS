@@ -15,7 +15,7 @@ function json(body, status, origin) {
   return Response.json(body, {status, headers})
 }
 
-async function readQuestion(request) {
+async function readInput(request, maxBytes) {
   if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return ''
   const reader = request.body?.getReader()
   if (!reader) return ''
@@ -26,15 +26,74 @@ async function readQuestion(request) {
     const {done, value} = await reader.read()
     if (done) break
     length += value.byteLength
-    if (length > 4096) {
+    if (length > maxBytes) {
       await reader.cancel()
       return ''
     }
     body += decoder.decode(value, {stream: true})
   }
-  const input = JSON.parse(body + decoder.decode())
-  const question = typeof input?.question === 'string' ? input.question.trim() : ''
-  return question.length <= 200 ? question : ''
+  return JSON.parse(body + decoder.decode())
+}
+
+// The ticket ties synthesis on the public site to an answer that consumed a chat slot.
+const speechTicketSeconds = 900
+const maxReplyLength = 12000
+const encoder = new TextEncoder()
+
+function speechConfigured(env) {
+  try { return new URL(env.COSYVOICE_URL).protocol === 'https:' } catch { return false }
+}
+
+async function ticketKey(env) {
+  return crypto.subtle.importKey('raw', encoder.encode(env.ZHIHU_ACCESS_SECRET),
+    {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify'])
+}
+
+function ticketData(expiry, reply) {
+  return encoder.encode(`kanshan-speech-v1\n${expiry}\n${reply}`)
+}
+
+async function issueTicket(env, reply) {
+  const expiry = Math.floor(Date.now() / 1000) + speechTicketSeconds
+  const bytes = await crypto.subtle.sign('HMAC', await ticketKey(env), ticketData(expiry, reply))
+  const signature = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('')
+  return expiry + '.' + signature
+}
+
+async function readSpeech(request, env, origin) {
+  if (!speechConfigured(env) || !env.ZHIHU_ACCESS_SECRET) return json({error: '团队语音服务尚未配置。'}, 503, origin)
+  const {text} = await readInput(request, 98304).catch(() => ({})) || {}
+  if (typeof text !== 'string' || !text.trim() || text.length > maxReplyLength) {
+    return json({error: '回答内容无效。'}, 400, origin)
+  }
+  const ticket = new URL(request.url).searchParams.get('ticket') || ''
+  const match = /^(\d{10})\.([a-f0-9]{64})$/.exec(ticket)
+  const now = Math.floor(Date.now() / 1000)
+  if (!match || Number(match[1]) < now || Number(match[1]) > now + speechTicketSeconds) {
+    return json({error: '朗读凭据无效或已过期。'}, 403, origin)
+  }
+  const signature = Uint8Array.from(match[2].match(/../g), pair => parseInt(pair, 16))
+  if (!await crypto.subtle.verify('HMAC', await ticketKey(env), signature, ticketData(match[1], text))) {
+    return json({error: '朗读凭据与回答不符。'}, 403, origin)
+  }
+  try {
+    const headers = {'Content-Type': 'application/json'}
+    if (env.COSYVOICE_TOKEN) headers.Authorization = 'Bearer ' + env.COSYVOICE_TOKEN
+    const upstream = await fetch(env.COSYVOICE_URL, {
+      method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({text}),
+    })
+    if (!upstream.ok) throw new Error('Upstream HTTP error')
+    const audio = await upstream.arrayBuffer()
+    const header = new TextDecoder('latin1').decode(audio.slice(0, 12))
+    if (!header.startsWith('RIFF') || header.slice(8) !== 'WAVE') throw new Error('Invalid WAV')
+    return new Response(audio, {headers: {
+      'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'Vary': 'Origin',
+      'Access-Control-Allow-Origin': origin, 'X-Content-Type-Options': 'nosniff',
+    }})
+  } catch {
+    return json({error: '团队语音服务暂不可用，文字回答仍可阅读。'}, 502, origin)
+  }
 }
 
 async function getReply(env, question, origin) {
@@ -70,7 +129,13 @@ async function getReply(env, question, origin) {
     if (!response.ok) return json({error: '暂时无法连接知乎直答，请稍后再试。'}, 502, origin)
     const result = await response.json()
     const reply = result.choices?.[0]?.message?.content
-    if (typeof reply === 'string' && reply.trim()) return json({reply: reply.trim()}, 200, origin)
+    if (typeof reply === 'string' && reply.trim()) {
+      const result = {reply: reply.trim()}
+      if (speechConfigured(env) && result.reply.length <= maxReplyLength) {
+        result.speechTicket = await issueTicket(env, result.reply)
+      }
+      return json(result, 200, origin)
+    }
   } catch {
     return json({error: '暂时没有收到知乎直答，请稍后再试。'}, 502, origin)
   }
@@ -82,14 +147,14 @@ export default {
     const {pathname} = new URL(request.url)
     const origin = request.headers.get('Origin')
     if (pathname === '/health' && request.method === 'GET') {
-      return json({ready: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB)}, 200, origin)
+      return json({ready: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB), teamSpeech: speechConfigured(env)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
       return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>看山伴老在线问答</title><main><h1>看山伴老在线问答</h1><p><a href="${siteOrigin}/#try-chat">打开看山伴老的问答页面</a></p></main></html>`, {
         headers: {'Content-Type': 'text/html; charset=utf-8'},
       })
     }
-    if (pathname !== '/api/reply') return json({error: '这个网址不存在。'}, 404, origin)
+    if (pathname !== '/api/reply' && pathname !== '/api/speech') return json({error: '这个网址不存在。'}, 404, origin)
     if (!allowedOrigins.has(origin)) return json({error: '请从看山伴老网站打开问答。'}, 403, origin)
     if (request.method === 'OPTIONS') {
       return new Response(null, {status: 204, headers: {
@@ -102,8 +167,10 @@ export default {
     }
     if (request.method !== 'POST') return json({error: '请使用网站上的发送按钮。'}, 405, origin)
 
-    const question = await readQuestion(request).catch(() => '')
-    if (!question) return json({error: '请输入 200 字以内的问题。'}, 400, origin)
+    if (pathname === '/api/speech') return readSpeech(request, env, origin)
+    const input = await readInput(request, 4096).catch(() => null)
+    const question = typeof input?.question === 'string' ? input.question.trim() : ''
+    if (!question || question.length > 200) return json({error: '请输入 200 字以内的问题。'}, 400, origin)
     return getReply(env, question, origin)
   },
 }
