@@ -7,13 +7,14 @@ import {speak,speakWithSystem,stopSpeech} from '../speech'
 import {demoRequest,publicDemo} from '../publicDemo'
 import '../../../docs/room/scene.js'
 const labels={song:['music','点歌听曲'],story:['book','听评书小说'],opera:['tv','看戏曲电视']}
-export default function ElderView({view,dnd,online,send,act,sound,setSound,active,archived,openArchive}){
+export default function ElderView({view,dnd,online,send,act,sound,setSound,active,archived,openArchive,openFamily,familyOpen}){
  const [typing,setTyping]=useState(false),[draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false)
  const [audio,setAudio]=useState(null),[audioState,setAudioState]=useState(''),[reading,setReading]=useState(false)
  const [failedTicket,setFailedTicket]=useState(null),[systemNotice,setSystemNotice]=useState('')
- const input=useRef(null),waitTimer=useRef(null),sampleAudio=useRef(null)
+ const input=useRef(null),waitTimer=useRef(null),sampleAudio=useRef(null),intent=useRef(null)
  const autoSpoken=useRef(null),systemPlayback=useRef(null)
- const c=view.ui_card,urgent=c.card_type==='SOS_ALERT'&&c.event.status!=='RESOLVED'
+ const c=view.ui_card,kind=c.card_type,urgent=kind==='SOS_ALERT'&&c.event.status!=='RESOLVED'
+ const roomLayout=publicDemo&&!urgent
  function sayText(txt){
   if(!txt.trim())return
   if(publicDemo&&txt.trim().length>200){setDraft(txt);setTyping(true);setNotice('在线问题最多 200 字，请缩短后发送。');return}
@@ -98,15 +99,20 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  },[useSystem,view])
  useEffect(()=>()=>{clearTimeout(waitTimer.current);sampleAudio.current?.pause()},[])
  useEffect(()=>()=>systemPlayback.current?.(),[])
+ useEffect(()=>{
+  if(publicDemo&&active&&(kind==='CATALOG'||kind==='MEDIA_PLAYER'))intent.current?.focus()
+ },[active,kind])
  const mood=voice.listening?'listening':view.pet_mood
- const kind=c.card_type
- return <section className={'elder '+(urgent?'urgent':'')} aria-label="长辈端">
- <div className="elder-head"><div className="room-title"><span className="sun-icon"><Icon name="sun" size={28}/></span><h1>王奶奶，您好呀！</h1></div><button className="sos" disabled={!online||urgent} onClick={()=>send({type:'SOS_TRIGGER',source:'BUTTON'})}><Icon name="SOS" size={28}/>一键呼救</button></div>
+ const triggerSOS=()=>send({type:'SOS_TRIGGER',source:'BUTTON'})
+ return <section className={'elder '+(urgent?'urgent':roomLayout?'review-room':'')} aria-label="长辈端">
+ {!roomLayout&&<div className="elder-head"><div className="room-title"><span className="sun-icon"><Icon name="sun" size={28}/></span><h1>王奶奶，您好呀！</h1></div><button className="sos" disabled={!online||urgent} onClick={triggerSOS}><Icon name="SOS" size={28}/>一键呼救</button></div>}
  {urgent?<div className={'sos-screen '+(c.event.status==='ACKNOWLEDGED'?'received':'')} role="alert"><Icon size={65} name={c.event.status==='ACKNOWLEDGED'?'check':'SOS'}/><h2>{c.event.status==='ACKNOWLEDGED'?'家人已接手':'正在呼叫家人'}</h2><p>{view.speech_text}</p><div>双屏演示 · 未呼叫急救服务</div></div>:<>
- {publicDemo?<div className="demo-room"><kanshan-room mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/></div>:
+ {roomLayout?<kanshan-room mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/>:
  <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>}
  <div className="conversation">
- <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||(voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别刚才的话…':'慢慢说，我在听。')):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
+ <div className="dialogue"><span className="speaker-name"><Icon name="fox" size={25}/> {roomLayout?'刘看山':'看山'}</span>
+ {roomLayout&&kind==='QUICK_MENU'&&view.sampleSpeech&&<h1>王奶奶，您好呀！</h1>}
+ <p aria-live="polite">{voice.listening?(voice.heard||(voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别刚才的话…':'慢慢说，我在听。')):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
  {archived&&<div className="chat-ideas" aria-live="polite">
    {archived.plans>0&&<button onClick={()=>openArchive('events')}>已记下 {archived.plans} 项安排 · 查看事件档案</button>}
    {archived.stories>0&&<button onClick={()=>openArchive('stories')}>已记下 {archived.stories} 段往事 · 查看人生故事</button>}
@@ -121,8 +127,12 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
      {systemNotice&&<p className="notice" role="status">{systemNotice}</p>}
    </div>:audioState&&<p className="notice" role="status">{audioState}</p>)}
  </div>
- <div className="intent">
- {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
+ {roomLayout&&<div className="review-room-family" role="group" aria-label="家人手记和求助">
+  <button className="review-family-button" aria-controls="family-notes" aria-expanded={familyOpen} onClick={openFamily}><Icon name="heart" size={18}/>家人手记</button>
+  <button className="sos" disabled={!online} onClick={triggerSOS}><Icon name="SOS" size={18}/>演示求助</button>
+ </div>}
+ <div className="intent" ref={intent} tabIndex={roomLayout?-1:undefined}>
+ {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).filter(([key])=>!roomLayout||key!=='song').map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
  {(kind==='RIDDLE'||kind==='RIDDLE_END')&&<div className="chat-ideas">{kind==='RIDDLE'&&<><button onClick={()=>sayText('给我一点提示')}>给个提示</button><button onClick={()=>sayText('揭晓答案')}>揭晓答案</button></>}<button onClick={()=>sayText(kind==='RIDDLE'?'换一道':'再给我出个谜语')}>再猜一道</button></div>}
  {kind==='CATALOG'&&<ProgramList key={c.category+'/'+c.query} card={c} act={act} canImport={!publicDemo}/>}
  {kind==='QUICK_MENU'&&<div className="chat-ideas"><button disabled={!online||waiting} onClick={()=>sayText('给我出一个简单的谜语，先别告诉我答案。')}>一起猜谜</button><button disabled={!online||waiting} onClick={()=>sayText('给我讲个有意思的生活小知识。')}>聊个小知识</button></div>}
@@ -132,7 +142,11 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  {kind==='REMINDER'&&<div className="action-card"><Icon name="bell"/><strong>{c.title}</strong><button className="solid" onClick={()=>act('CONFIRM_REMINDER',{reminder_id:c.reminder_id})}>我已确认</button></div>}
  {kind==='KNOWLEDGE'&&<div className="knowledge"><b>{c.title}</b>{c.url&&<a href={c.url} target="_blank" rel="noreferrer">查看科普出处 ↗<small>{c.source}</small></a>}</div>}
  {kind!=='QUICK_MENU'&&<button className="return" onClick={()=>act('MENU')}>返回节目菜单 <Icon name="arr"/></button>}
- </div></>}
+ </div>
+ {roomLayout&&<button className="choice song review-room-music" disabled={!online} onClick={()=>act('CATALOG',{category:'song'})}>
+  <Icon name="music" size={22}/>点歌听曲
+ </button>}
+ </>}
  <div className="input-area">{notice&&<div role="status" className="notice">{notice}
   {window.self!==window.top&&<p><a href={location.href} target="_blank" rel="noopener">在浏览器新窗口打开麦克风</a></p>}
  </div>}

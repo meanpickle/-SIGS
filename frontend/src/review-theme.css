@@ -2,7 +2,7 @@ html:has(.review-shell) { background: #ead4bd; }
 body:has(.review-shell) { border-top: 0; }
 
 .review-shell {
-  --review-wall: url('./assets/review-backgrounds/home.webp');
+  --review-wall: url('../../docs/room/living-room.jpg');
   --review-ink: #402d22;
   --review-muted: #674b3d;
   --review-accent: #8b422c;
@@ -18,8 +18,8 @@ body:has(.review-shell) { border-top: 0; }
   position: relative;
   isolation: isolate;
   min-height: 100svh;
-  max-width: 1320px;
-  padding-inline: clamp(16px, 4vw, 64px);
+  max-width: 1200px;
+  padding-inline: clamp(12px, 3vw, 42px);
   color: var(--review-ink);
 }
 
@@ -49,10 +49,18 @@ body:has(.review-shell) { border-top: 0; }
   min-height: 68px;
   height: auto;
   gap: 12px;
-  border-bottom: 1px solid #95675041;
 }
-.review-shell .brand { color: var(--review-accent-deep); }
+.review-shell .brand {
+  flex: none;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--review-line);
+  border-radius: 999px;
+  background: var(--review-paper);
+  box-shadow: 0 6px 18px #693a2313;
+  color: var(--review-accent-deep);
+}
 .review-shell .brand > span { background: var(--review-accent); color: #fff4e6; }
+.review-shell .top-right .socket-state { display: none; }
 .review-shell .setting {
   min-height: 44px;
   background: #fff8eddd;
@@ -76,24 +84,21 @@ body:has(.review-shell) { border-top: 0; }
 
 .review-shell .page-nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin: 0 0 clamp(14px, 2.5vw, 26px);
-  padding: 6px;
-  border: 1px solid var(--review-line);
-  border-radius: 18px;
-  background: #fff9eee3;
-  box-shadow: 0 6px 18px #693a2313;
+  margin: 0 0 0 auto;
+  border: 0;
 }
 .review-shell .page-nav button {
   min-width: 0;
-  min-height: 58px;
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--review-muted);
-  font-size: clamp(16px, 2vw, 24px);
+  min-height: 44px;
+  padding: 6px clamp(8px, 1.5vw, 17px);
+  border: 1px solid var(--review-line);
+  border-radius: 999px;
+  background: var(--review-paper);
+  color: var(--review-ink);
+  box-shadow: 0 6px 18px #693a2313;
+  font-size: clamp(14px, 1.5vw, 17px);
   font-weight: 650;
   line-height: 1.35;
 }
@@ -116,40 +121,6 @@ body:has(.review-shell) { border-top: 0; }
 .review-shell .elder-head { gap: 12px; }
 .review-shell .elder-head h1 { color: var(--review-accent-deep); }
 .review-shell .elder-head .sos { min-height: 52px; border-radius: 12px; }
-.review-shell .demo-room { width: min(100%, 720px); }
-.review-shell .demo-room kanshan-room {
-  border-radius: 18px;
-  box-shadow: 0 10px 26px #693a2319;
-}
-.review-shell .dialogue {
-  margin-top: 18px;
-  padding: clamp(14px, 2.3vw, 25px);
-  border: 1px solid var(--review-line);
-  border-bottom: 0;
-  border-radius: 18px 18px 0 0;
-  background: #fff8edee;
-}
-.review-shell .dialogue p { font-size: clamp(25px, 3vw, 40px); line-height: 1.55; }
-.review-shell .speaker-name { color: var(--review-muted); }
-.review-shell .conversation > audio { width: 100%; }
-.review-shell .conversation .return { color: var(--review-accent-deep); }
-.review-shell .input-area {
-  padding: clamp(12px, 2.1vw, 24px);
-  border: 1px solid var(--review-line);
-  border-radius: 0 0 18px 18px;
-  background: #f8e9d9eb;
-}
-.review-shell .elder :is(.talk, .type-btn) {
-  min-height: clamp(72px, 10vw, 100px);
-  font-size: clamp(20px, 3.1vw, 40px);
-  border-radius: 14px;
-}
-.review-shell .talk-row svg {
-  width: clamp(22px, 3.1vw, 40px);
-  height: clamp(22px, 3.1vw, 40px);
-}
-.review-shell .intent { padding-bottom: 0; }
-.review-shell .intent .choice { border-radius: 14px; }
 
 .review-shell :is(.talk, .solid, .archive-search button, .thread-card button, .story-actions button:first-child, .knowledge-form button) {
   border-color: var(--review-accent);
@@ -214,6 +185,7 @@ body:has(.review-shell) { border-top: 0; }
   font-size: clamp(20px, 2.25vw, 28px);
   font-weight: 700;
 }
+.review-shell[data-review-page="home"] .family-panel:not([open]) { display: none; }
 .review-shell .family {
   width: auto;
   margin: 0 clamp(10px, 2vw, 20px) clamp(10px, 2vw, 20px);
@@ -226,32 +198,22 @@ body:has(.review-shell) { border-top: 0; }
   outline-offset: 3px;
 }
 
-@media (min-width: 1060px) {
-  .review-shell .elder:not(.urgent) {
+@media (max-width: 720px) {
+  .review-shell .top {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 16px clamp(18px, 3vw, 36px);
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding-block: 5px;
   }
-  .review-shell .elder-head { grid-column: 1 / -1; padding-bottom: 0; }
-  .review-shell .demo-room { grid-area: 2 / 1 / 4 / 2; width: 100%; }
-  .review-shell .conversation { grid-area: 2 / 2; min-width: 0; }
-  .review-shell .dialogue { margin-top: 0; border-bottom: 1px solid var(--review-line); border-radius: 18px; }
-  .review-shell .dialogue p { font-size: clamp(27px, 2.6vw, 40px); }
-  .review-shell .input-area { grid-area: 3 / 2; min-width: 0; border-radius: 16px; }
-  .review-shell .intent { grid-area: 4 / 1 / auto / -1; padding-top: 0; }
-  .review-shell .talk-row { gap: 12px; }
-  .review-shell .elder :is(.talk, .type-btn) { min-height: 72px; font-size: clamp(23px, 2.3vw, 34px); }
+  .review-shell .brand { justify-self: start; font-size: clamp(18px, 5vw, 23px); }
+  .review-shell .setting { padding-inline: 8px; gap: 4px; font-size: 13px; white-space: nowrap; }
+  .review-shell .page-nav { grid-area: 2 / 1 / 3 / -1; margin: 0; }
+  .review-shell .page-nav button { padding-inline: 3px; font-size: clamp(13px, 3.6vw, 17px); }
 }
 
 @media (max-width: 720px) {
   .review-shell::before { background-position: 64% center; }
   .review-shell .top-right { gap: 7px; }
-  .review-shell .top-right .socket-state { display: none; }
-  .review-shell .page-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-shell .page-nav button { min-height: 48px; }
-  .review-shell .page-nav button:last-child { grid-column: 1 / -1; }
-  .review-shell .talk-row { gap: 8px; }
   .review-shell .shelf-tabs { margin-bottom: 12px; gap: 7px; }
   .review-shell .archive-page header { gap: 10px; }
   .review-shell :is(.archive-page button, .archive-page input) { min-height: 54px; padding: 8px 12px; font-size: 20px; }

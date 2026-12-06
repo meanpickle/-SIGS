@@ -33,13 +33,6 @@ body{border-top:5px solid #244aa4}.shell{max-width:1440px}.shell>main{display:bl
 /* 主题标题右对齐计数，读起来不粘连 */
 .topic-group h2{align-items:baseline}
 .topic-group h2>span{margin-left:auto;white-space:nowrap;font-size:28px;color:#4b596f}
-.demo-room {
-  width: min(100%, 720px);
-  margin-inline: auto;
-}
-.demo-room kanshan-room {
-  display: block;
-}
 .demo-note {
   color: #405471;
   margin: 0.75rem 1rem;

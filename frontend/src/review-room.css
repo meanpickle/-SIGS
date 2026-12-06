@@ -1,0 +1,158 @@
+.review-shell .review-room {
+  --room-gutter: clamp(14px, 2.75vw, 32px);
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  align-items: start;
+  grid-template-columns: minmax(236px, 31%) minmax(0, 1fr) max-content;
+  grid-template-areas: "dialogue . family" "activities . family" "status status status" "dock dock dock" "programs programs programs";
+  grid-template-rows: minmax(180px, auto) minmax(clamp(244px, calc(52vw - 248px), 298px), auto) auto auto auto;
+  gap: 10px 12px;
+  padding: var(--room-gutter);
+  font-size: 1rem;
+  background: #f6e6cf;
+}
+
+.review-room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: linear-gradient(#fff5e593, #f5dfc49e), var(--review-wall) center / cover;
+  filter: blur(8px);
+}
+
+.review-room kanshan-room::part(scene) {
+  position: absolute;
+  inset-inline: 0;
+  top: max(0px, calc(160px - 14vw));
+  z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 6%, #000 91%, transparent);
+}
+
+.review-room kanshan-room::part(activities) { grid-area: activities; justify-self: start; }
+.review-room kanshan-room::part(status) { grid-area: status; justify-self: center; }
+
+.review-room .conversation {
+  grid-area: dialogue;
+  position: relative;
+  min-width: 0;
+  padding: 15px 17px;
+  border: 1px solid var(--review-line);
+  border-radius: 24px 24px 13px 24px;
+  background: #fff9eff2;
+  backdrop-filter: blur(6px);
+  box-shadow: var(--review-shadow);
+}
+
+.review-room .conversation::after {
+  content: "";
+  position: absolute;
+  bottom: 22px;
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--review-line);
+  border-right: 1px solid var(--review-line);
+  background: var(--review-paper);
+  transform: rotate(45deg);
+}
+
+.review-room .dialogue { padding: 0; text-align: left; background: transparent; }
+.review-room .speaker-name { justify-content: start; color: var(--review-accent-deep); font-size: 1rem; }
+.review-room .speaker-name svg { width: 19px; height: 19px; }
+.review-room .dialogue h1 { margin-top: 8px; font: 700 clamp(22px, 2.7vw, 32px)/1.25 "Songti SC", SimSun, serif; }
+.review-room .dialogue p { margin-top: 7px; color: var(--review-muted); font-size: clamp(16px, 1.6vw, 19px); font-weight: 500; }
+.review-room .conversation > audio { width: 100%; margin-top: 8px; }
+.review-room .conversation .return { min-height: 34px; width: auto; padding: 0; color: var(--review-accent-deep); font-size: 14px; }
+.review-room .conversation .chat-ideas button { min-height: 44px; padding-inline: 10px; border-radius: 18px; font-size: 14px; }
+
+.review-room-family { grid-area: family; align-self: center; display: grid; justify-items: end; gap: 7px; }
+.review-shell .review-room-family button, .review-shell .review-room-music {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--review-line);
+  border-radius: 999px;
+  background: var(--review-paper);
+  box-shadow: 0 6px 18px #693a2313;
+  font-size: 1rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.review-shell .review-room-family .sos { color: #9b392c; background: #fff2e8; }
+
+.review-shell .review-room .input-area {
+  grid-area: dock;
+  z-index: 1;
+  justify-self: center;
+  width: min(100%, 384px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.review-room .talk-row { gap: 8px; }
+.review-shell .review-room .talk-row button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 12px;
+  border-radius: 34px 34px 34px 17px;
+  box-shadow: 0 6px 18px #693a2313;
+  font-size: clamp(15px, 1.7vw, 21px);
+  font-weight: 700;
+}
+.review-room .talk-row svg { width: 21px; height: 21px; }
+.review-room .type-btn { background: var(--review-paper); }
+.review-room .input-area :is(form, .notice) { padding: 7px; border-radius: 12px; background: var(--review-paper); }
+.review-room .input-area :is(input, button.solid, .notice a) { min-height: 44px; font-size: 16px; }
+.review-room .input-area .demo-note { margin: 6px 0 0; text-align: center; font-size: .8rem; }
+.review-shell .review-room-music { grid-area: dock; justify-self: end; flex-direction: row; min-height: 56px; font-size: clamp(16px, 1.7vw, 21px); }
+
+.review-shell .review-room .intent {
+  grid-area: programs;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--review-line);
+  border-radius: 18px;
+  background: var(--review-paper);
+}
+.review-room .intent:empty { display: none; }
+.review-room .intent :is(button, input, a) { min-height: 44px; font-size: 1rem; }
+.review-room .intent .choice { flex-direction: row; border-radius: 999px; }
+.review-room .intent .chat-ideas button { border-radius: 999px; }
+.review-room .intent .choice svg { width: 21px; height: 21px; }
+.review-room .intent .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 720px) {
+  .review-shell .review-room {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "dialogue dialogue dialogue" "activities . family" "status status status" "dock dock dock" "music music music" "programs programs programs";
+    grid-template-rows: auto minmax(240px, auto) auto auto auto auto;
+    gap: 7px 5px;
+    padding-block: 12px;
+  }
+  .review-room .conversation { padding: 12px 14px; }
+  .review-room .conversation::after { inset: auto auto -7px 23px; transform: rotate(135deg); }
+  .review-room kanshan-room::part(scene) {
+    grid-area: 2 / 1 / 3 / -1;
+    position: static;
+    align-self: center;
+    margin-inline: calc(-1 * var(--room-gutter));
+  }
+  .review-room kanshan-room::part(activities) { align-self: center; }
+  .review-room-family { align-self: end; gap: 4px; }
+  .review-shell .review-room-family button { padding-inline: 6px; font-size: .8125rem; }
+  .review-room-family svg { display: none; }
+  .review-shell .review-room-music { grid-area: music; justify-self: center; min-height: 44px; }
+  .review-shell .review-room .talk-row button { min-height: 48px; padding-inline: 6px; gap: 5px; }
+  .review-room .talk-row svg { width: 19px; height: 19px; }
+}

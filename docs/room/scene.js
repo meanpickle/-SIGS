@@ -34,7 +34,7 @@ class KanshanRoom extends HTMLElement {
       this.visible = entries[0].isIntersecting
       this.sync()
     })
-    this.observer.observe(this)
+    this.observer.observe(this.shadowRoot.querySelector('.room'))
     document.addEventListener('visibilitychange',this.onVisibility)
     media.addEventListener('change', this.onMotion)
     this.sync()
@@ -52,7 +52,7 @@ class KanshanRoom extends HTMLElement {
   later(fn, delay) { this.timers.push(setTimeout(fn,delay)) }
 
   draw() {
-    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="${style}"><div class="room">
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="${style}"><div class="room" part="scene">
     <svg class="stage" viewBox="0 0 1024 576" role="img" aria-label="刘看山的客厅">
     <defs>
       <image id="fox" href="${mascot}" width="320" height="320"/>
@@ -83,8 +83,9 @@ class KanshanRoom extends HTMLElement {
       </g>
     </g></g><image class="reaction" x="-126" y="-230" width="250" height="250"/></g>
     </svg>
-    <div class="status"><i></i><span></span></div></div>
-    <div class="controls" role="group" aria-label="刘看山的动作">${order.map(k=>`<button type="button" data-go="${k}">${stops[k].label}</button>`).join('')}<button type="button" class="auto"></button></div>
+    </div>
+    <div class="controls" part="activities" role="group" aria-label="刘看山的动作">${order.map(k=>`<button type="button" data-go="${k}">${stops[k].label}</button>`).join('')}<button type="button" class="auto"></button></div>
+    <div class="status" part="status"><i></i><span></span></div>
     <span class="announce" aria-live="polite"></span>`
     this.actor=this.shadowRoot.querySelector('.actor')
     this.shadowRoot.querySelector('.controls').addEventListener('click',e=>{
@@ -101,7 +102,7 @@ class KanshanRoom extends HTMLElement {
     q('.auto').textContent=this.paused?'开启自动活动':'暂停自动活动'
     this.toggleAttribute('paused',this.paused)
     const mode=this.getAttribute('mode')
-    const reacting=Boolean(modes[mode] && this.getAttribute('gif-base'))
+    const reacting=Boolean(modes[mode] && this.getAttribute('gif-base') && !media.matches)
     this.toggleAttribute('reacting',reacting)
     for(const b of this.shadowRoot.querySelectorAll('[data-go]')) b.disabled=reacting
     if(reacting) {

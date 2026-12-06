@@ -1,14 +1,19 @@
-:host { display:block; width:100%; color:#344c3c; font:inherit; }
-.room { position:relative; overflow:hidden; background:#f7eddf; border-radius:14px; }
+:host { display:contents; color:inherit; font:inherit; }
+.room { overflow:hidden; }
 .stage { display:block; width:100%; height:auto; }
-.status { display:flex; gap:.45em; align-items:center; position:absolute; top:4%; left:3%; font:600 clamp(14px,1.6vw,21px)/1.4 system-ui,sans-serif; background:#fffcf3f2; padding:.25em .7em; border:1px solid #d9d6c5; border-radius:1em; }
+.status { display:flex; gap:.45em; align-items:center; font-size:.875rem; font-weight:600; line-height:1.4; background:#fff9eef2; padding:5px 10px; border-radius:999px; }
 .status i { width:.45em; height:.45em; border-radius:50%; background:#568067; }
-.controls { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:10px 3px 4px; }
-button { min-height:44px; padding:4px 13px; font:600 clamp(16px,1.6vw,21px)/1.35 system-ui,sans-serif; border:1px solid #b4beaf; color:#354d3d; border-radius:8px; background:#fffdf6; cursor:pointer; }
-button[aria-pressed=true] { background:#365a46; border-color:#365a46; color:white; }
+.controls { display:grid; justify-items:start; gap:5px; }
+button { min-height:44px; min-width:74px; padding:4px 13px; font:inherit; font-size:.9375rem; font-weight:650; border:1px solid var(--review-line,#ddc2ac); color:inherit; border-radius:999px; background:var(--review-paper,#fff9ef); box-shadow:0 5px 12px #693a2314; cursor:pointer; }
+.auto { font-size:.875rem; }
+button[aria-pressed=true] { background:#f3d9be; border-color:#bd8c6f; color:#6d311f; }
 button:focus-visible { outline:3px solid #ad681e; outline-offset:2px; }
 button:disabled { opacity:.55; cursor:default; }
 .announce { position:absolute; width:1px;height:1px;clip-path:inset(50%);overflow:hidden; }
+@media (max-width:720px) {
+  button { min-width:48px; padding:4px 6px; font-size:.8125rem; }
+  .auto { width:64px; font-size:.75rem; line-height:1.3; }
+}
 .actor { transition:transform var(--travel,0ms) ease-in-out; }
 .facing { transform:scaleX(var(--face,1)); }
 .prop,.seated-legs,.reaction { display:none; }

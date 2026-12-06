@@ -57,7 +57,7 @@ export async function searchDemo(query, scope, signal) {
   }))
 }
 
-const greeting = '王阿姨，来喝杯茶吧。想听段评书，还是和我聊聊？'
+const greeting = '咱们说会儿话，还是听一段喜欢的曲子？'
 const eventText = {SENT: '演示求助已发出。', DELIVERED: '家人端已收到演示求助。',
   ACKNOWLEDGED: '演示家人已接手。', RESOLVED: '这次演示求助已结束。'}
 const transition = {SOS_RECEIPT: ['SENT', 'DELIVERED'], SOS_ACK: ['DELIVERED', 'ACKNOWLEDGED'],
