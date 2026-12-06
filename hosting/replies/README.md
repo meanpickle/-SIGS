@@ -1,6 +1,6 @@
 # 看山伴老公网服务
 
-GitHub Pages 的问答和查资料调用 Cloudflare Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天两次，资料查询每天三十次，额度各自计算。
+GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kanshan-companion-api.pages.dev` 调用 Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天两次，资料查询每天三十次，额度各自计算。
 
 在 Cloudflare Worker 的 **Settings → Variables and Secrets** 填写以下配置并部署。添加密钥前，现有知乎直答继续接收问答。
 
@@ -13,6 +13,8 @@ GitHub Pages 的问答和查资料调用 Cloudflare Worker `kanshan-replies`。�
 搜索需要 `ZHIHU_ACCESS_SECRET`，由后端调用同一开放平台的知乎站内搜索和全网搜索。两个服务凭据都存放在 Worker，浏览器只发送用户当次的内容。
 
 部署时，以 `worker/index.mjs` 更新生产 Wrangler 配置的入口，保留 `fetch_redirect_error` 和现有 D1 绑定。新环境可用 `drizzle/0000_reply_quota.sql` 初始化数据库。部署后用 `/health` 确认 `replyProvider`、`searchReady` 与 `teamSpeech`。
+
+Pages 入口的配置在 `pages-relay/`，通过 `REPLIES` 服务绑定调用现有 Worker，密钥统一配置在 `kanshan-replies`。更新入口时，在该目录运行 `wrangler pages deploy ./public --project-name kanshan-companion-api --branch main`。
 
 ## 在线语音
 
