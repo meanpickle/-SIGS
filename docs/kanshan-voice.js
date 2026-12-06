@@ -166,22 +166,27 @@ class KanshanReplyVoice extends HTMLElement {
     const index = this.index
     let timer
     try {
-      if (!this.clips[index]) {
-        this.status.textContent = '看山正在准备语音…'
-        timer = setTimeout(() => {
-          if (this.job === job) this.fail('合成等待超时，可以点「朗读回答」重试。')
-        }, 120000)
-        const text = this.parts[index]
-        const clip = this.endpoint
-          ? await readWav(await fetchOK(this.endpoint, {
-              method: 'POST', headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({text}), signal: job.signal,
-            }))
-          : await synthesize(text, job.signal)
-        if (job.signal.aborted) return
-        this.clips[index] = URL.createObjectURL(clip)
+      // The greeting was generated with the branch's reference voice and ships with Pages.
+      if (!this.reply && !this.endpoint) {
+        this.audio.src = new URL('./kanshan-greeting.wav', import.meta.url).href
+      } else {
+        if (!this.clips[index]) {
+          this.status.textContent = '看山正在准备语音…'
+          timer = setTimeout(() => {
+            if (this.job === job) this.fail('合成等待超时，可以点「朗读回答」重试。')
+          }, 120000)
+          const text = this.parts[index]
+          const clip = this.endpoint
+            ? await readWav(await fetchOK(this.endpoint, {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text}), signal: job.signal,
+              }))
+            : await synthesize(text, job.signal)
+          if (job.signal.aborted) return
+          this.clips[index] = URL.createObjectURL(clip)
+        }
+        this.audio.src = this.clips[index]
       }
-      this.audio.src = this.clips[index]
       this.audio.playbackRate = this.endpoint ? 1 : 0.85
       this.audio.preservesPitch = true
       await this.audio.play()
@@ -189,7 +194,7 @@ class KanshanReplyVoice extends HTMLElement {
     } catch (error) {
       if (!job.signal.aborted) this.fail(error.name === 'NotAllowedError'
         ? '语音已准备好，点「朗读回答」即可播放。'
-        : '这次语音暂时不可用，可以点「朗读回答」重试。')
+        : (this.endpoint ? '团队语音服务暂不可用，可以稍后重试。' : '在线语音暂不可用，公共服务有使用额度。您可以先阅读回答，稍后再试。'))
     } finally { clearTimeout(timer) }
   }
 
