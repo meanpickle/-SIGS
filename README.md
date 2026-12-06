@@ -12,7 +12,7 @@
 
 仓库包含源码、预构建前端和演示素材。克隆后请按「从源码启动」安装 Python 依赖并运行。双击启动脚本需搭配原交付包中的 runtime；使用离线问答可复制原交付包中的 runtime/intelligence，模型和推理程序的来源见《资料/录音与模型来源.md》。本地数据库在首次运行时自动创建。
 
-在公开站点可点播音乐、评书和戏曲，也可在问答框输入「播放阳关三叠」等指令。节目点播和内置科普检索在浏览器内完成。看山的试听音频随页面发布，回答语音优先使用已接入的 CosyVoice 服务。 [打开看山伴老](https://kanshanforold.ccwu.cc/)
+在公开站点可点播音乐、评书和戏曲，也可在问答框输入「播放阳关三叠」等指令。在线问答与知乎资料搜索由 Cloudflare Worker 提供，看山音色由 CosyVoice 合成。部署与密钥配置见 [公网服务说明](hosting/replies/README.md)。[打开看山伴老](https://kanshanforold.ccwu.cc/)
 
 GitHub Pages 发布 `docs/`。更新内置节目时，同步 `backend/mock_data/media_catalog.json` 到 `docs/programs.json`，并将 `frontend/public/media/` 中对应文件同步到 `docs/media/`。
 

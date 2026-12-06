@@ -1,6 +1,8 @@
 const siteOrigin = 'https://kanshanforold.ccwu.cc'
 const allowedOrigins = new Set([siteOrigin, 'http://kanshanforold.ccwu.cc'])
-const dailyLimit = 2
+const replyDailyLimit = 2
+const searchDailyLimit = 30
+const searchSources = new Map([['zhihu', 'zhihu_search'], ['web', 'global_search']])
 const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 })
@@ -41,11 +43,15 @@ const maxReplyLength = 12000
 const encoder = new TextEncoder()
 
 function speechConfigured(env) {
-  try { return new URL(env.COSYVOICE_URL).protocol === 'https:' } catch { return false }
+  try { return new URL(env.COSYVOICE_URL).protocol === 'https:' && Boolean(speechSecret(env)) } catch { return false }
+}
+
+function speechSecret(env) {
+  return env.SPEECH_TICKET_SECRET || env.ZHIHU_ACCESS_SECRET || env.GLM_API_KEY
 }
 
 async function ticketKey(env) {
-  return crypto.subtle.importKey('raw', encoder.encode(env.ZHIHU_ACCESS_SECRET),
+  return crypto.subtle.importKey('raw', encoder.encode(speechSecret(env)),
     {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify'])
 }
 
@@ -61,7 +67,7 @@ async function issueTicket(env, reply) {
 }
 
 async function readSpeech(request, env, origin) {
-  if (!speechConfigured(env) || !env.ZHIHU_ACCESS_SECRET) return json({error: '团队语音服务尚未配置。'}, 503, origin)
+  if (!speechConfigured(env)) return json({error: '团队语音服务尚未配置。'}, 503, origin)
   const {text} = await readInput(request, 98304).catch(() => ({})) || {}
   if (typeof text !== 'string' || !text.trim() || text.length > maxReplyLength) {
     return json({error: '回答内容无效。'}, 400, origin)
@@ -96,50 +102,127 @@ async function readSpeech(request, env, origin) {
   }
 }
 
-async function getReply(env, question, origin) {
-  if (!env.ZHIHU_ACCESS_SECRET || !env.DB) return json({error: '问答服务还在准备中。'}, 503, origin)
+function replyProvider(env) {
+  if (!env.DB) return null
+  if (env.GLM_API_KEY) return 'glm'
+  return env.ZHIHU_ACCESS_SECRET ? 'zhihu' : null
+}
 
+function reserveSlot(db, limit, category = '') {
+  const day = shanghaiDate.format(new Date())
+  return db.prepare(`
+    INSERT INTO reply_quota(day, used) VALUES (?1, 1)
+    ON CONFLICT(day) DO UPDATE SET used = used + 1 WHERE used < ?2
+    RETURNING used
+  `).bind(category ? `${day}:${category}` : day, limit).first()
+}
+
+async function getReply(env, question, origin) {
+  const provider = replyProvider(env)
+  if (!provider) return json({error: '问答服务还在准备中。'}, 503, origin)
   try {
-    const slot = await env.DB.prepare(`
-      INSERT INTO reply_quota(day, used) VALUES (?1, 1)
-      ON CONFLICT(day) DO UPDATE SET used = used + 1 WHERE used < ?2
-      RETURNING used
-    `).bind(shanghaiDate.format(new Date()), dailyLimit).first()
+    const slot = await reserveSlot(env.DB, replyDailyLimit)
     if (!slot) return json({error: '今天的公开试用次数已用完，请明天再试。'}, 429, origin)
   } catch {
     return json({error: '问答服务暂时不可用，请稍后再试。'}, 503, origin)
   }
 
+  const useGLM = provider === 'glm'
+  const providerName = useGLM ? '智谱 GLM' : '知乎直答'
+  const url = useGLM ? 'https://open.bigmodel.cn/api/paas/v4/chat/completions' : 'https://developer.zhihu.com/v1/chat/completions'
+  const headers = {
+    Authorization: `Bearer ${useGLM ? env.GLM_API_KEY : env.ZHIHU_ACCESS_SECRET}`,
+    'Content-Type': 'application/json',
+  }
+  if (!useGLM) headers['X-Request-Timestamp'] = String(Math.floor(Date.now() / 1000))
+  const model = useGLM ? env.GLM_MODEL?.trim() || 'glm-4.7-flash' : 'zhida-fast-1p5'
+  const request = {model, stream: false, messages: [
+    {role: 'system', content: '你是陪伴助手看山。请用朴实中文和长辈交流，直接回答问题，通常用两到四句话。不确定就说明。对健康或求助问题，不诊断、不建议调整药物、不声称已联系家人或急救。'},
+    {role: 'user', content: question},
+  ]}
+  if (useGLM) {
+    request.max_tokens = 1024
+    if (/^glm-(?:4\.[5-9]|[5-9])/.test(model)) request.thinking = {type: 'disabled'}
+  }
+
   try {
-    const response = await fetch('https://developer.zhihu.com/v1/chat/completions', {
+    const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        Authorization: `Bearer ${env.ZHIHU_ACCESS_SECRET}`,
-        'Content-Type': 'application/json',
-        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
-      },
-      body: JSON.stringify({model: 'zhida-fast-1p5', stream: false, messages: [
-        {role: 'system', content: '你是陪伴助手看山。请用朴实中文和长辈交流，直接回答问题，通常用两到四句话。不确定就说明。对健康或求助问题，不诊断、不建议调整药物、不声称已联系家人或急救。'},
-        {role: 'user', content: question},
-      ]}),
+      signal: AbortSignal.timeout(20000),
+      headers,
+      body: JSON.stringify(request),
     })
-    if (response.status === 429) return json({error: '知乎直答暂时达到调用限制，请稍后再试。'}, 429, origin)
-    if (!response.ok) return json({error: '暂时无法连接知乎直答，请稍后再试。'}, 502, origin)
+    if (response.status === 401 || response.status === 403) {
+      return json({error: `${providerName}的凭据或模型权限有问题，请联系站点维护者。`}, 502, origin)
+    }
+    if (response.status === 429) return json({error: `${providerName}暂时达到调用限制，请稍后再试。`}, 429, origin)
+    if (!response.ok) return json({error: `暂时无法使用${providerName}，请稍后再试。`}, 502, origin)
     const result = await response.json()
     const reply = result.choices?.[0]?.message?.content
     if (typeof reply === 'string' && reply.trim()) {
-      const result = {reply: reply.trim()}
+      const result = {reply: reply.trim(), provider}
       if (speechConfigured(env) && result.reply.length <= maxReplyLength) {
         result.speechTicket = await issueTicket(env, result.reply)
       }
       return json(result, 200, origin)
     }
   } catch {
-    return json({error: '暂时没有收到知乎直答，请稍后再试。'}, 502, origin)
+    return json({error: `暂时没有收到${providerName}的回答，请稍后再试。`}, 502, origin)
   }
-  return json({error: '知乎直答暂未返回内容，请换个问法再试。'}, 502, origin)
+  return json({error: `${providerName}暂未返回内容，请换个问法再试。`}, 502, origin)
+}
+
+function searchResult(item) {
+  if (typeof item?.Title !== 'string' || !item.Title.trim() || typeof item.Url !== 'string') return null
+  let url
+  try { url = new URL(item.Url) } catch { return null }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null
+  return {
+    url: url.href,
+    title: item.Title.replace(/<\/?em>/gi, '').trim().slice(0, 180),
+    author: typeof item.AuthorName === 'string' ? item.AuthorName.trim().slice(0, 120) : '',
+    summary: typeof item.ContentText === 'string' ? item.ContentText.replace(/<\/?em>/gi, '').trim().slice(0, 500) : '',
+    domain: url.hostname,
+  }
+}
+
+async function searchKnowledge(env, query, scope, origin) {
+  if (!env.ZHIHU_ACCESS_SECRET || !env.DB) return json({error: '知乎搜索尚未配置，请联系站点维护者。'}, 503, origin)
+  try {
+    if (!await reserveSlot(env.DB, searchDailyLimit, 'search')) {
+      return json({error: '今天的公开资料查询次数已用完，请明天再试。'}, 429, origin)
+    }
+  } catch {
+    return json({error: '资料查询暂时不可用，请稍后再试。'}, 503, origin)
+  }
+
+  const url = new URL(`https://developer.zhihu.com/api/v1/content/${searchSources.get(scope)}`)
+  url.searchParams.set('Query', query)
+  url.searchParams.set('Count', '6')
+  try {
+    const response = await fetch(url, {
+      redirect: 'error', signal: AbortSignal.timeout(10000), headers: {
+        Authorization: `Bearer ${env.ZHIHU_ACCESS_SECRET}`,
+        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+        'Content-Type': 'application/json',
+      },
+    })
+    const payload = await response.json().catch(() => ({}))
+    const code = Number(payload?.Code)
+    if ([401, 403].includes(response.status) || code === 20001) {
+      return json({error: '知乎搜索鉴权失败或当前凭据缺少搜索权限，请联系站点维护者。'}, 502, origin)
+    }
+    if (response.status === 429 || code === 30001) {
+      return json({error: '知乎搜索暂时达到调用限制，请稍后再试。'}, 429, origin)
+    }
+    if (response.ok && code === 0 && Array.isArray(payload?.Data?.Items)) {
+      return json({items: payload.Data.Items.slice(0, 6).map(searchResult).filter(Boolean)}, 200, origin)
+    }
+  } catch {
+    // Return a stable browser message when the upstream network or response fails.
+  }
+  return json({error: '暂时无法查询知乎资料，请稍后再试。'}, 502, origin)
 }
 
 export default {
@@ -147,15 +230,17 @@ export default {
     const {pathname} = new URL(request.url)
     const origin = request.headers.get('Origin')
     if (pathname === '/health' && request.method === 'GET') {
-      return json({ready: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB), teamSpeech: speechConfigured(env)}, 200, origin)
+      const provider = replyProvider(env)
+      return json({ready: Boolean(provider), replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
+        teamSpeech: speechConfigured(env)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
       return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>看山伴老在线问答</title><main><h1>看山伴老在线问答</h1><p><a href="${siteOrigin}/#try-chat">打开看山伴老的问答页面</a></p></main></html>`, {
         headers: {'Content-Type': 'text/html; charset=utf-8'},
       })
     }
-    if (pathname !== '/api/reply' && pathname !== '/api/speech') return json({error: '这个网址不存在。'}, 404, origin)
-    if (!allowedOrigins.has(origin)) return json({error: '请从看山伴老网站打开问答。'}, 403, origin)
+    if (!['/api/reply', '/api/speech', '/api/knowledge/search'].includes(pathname)) return json({error: '这个网址不存在。'}, 404, origin)
+    if (!allowedOrigins.has(origin)) return json({error: '请从看山伴老网站打开此服务。'}, 403, origin)
     if (request.method === 'OPTIONS') {
       return new Response(null, {status: 204, headers: {
         'Access-Control-Allow-Origin': origin,
@@ -169,6 +254,12 @@ export default {
 
     if (pathname === '/api/speech') return readSpeech(request, env, origin)
     const input = await readInput(request, 4096).catch(() => null)
+    if (pathname === '/api/knowledge/search') {
+      const query = typeof input?.query === 'string' ? input.query.trim() : ''
+      if (!query || query.length > 100) return json({error: '请输入 100 字以内的关键词。'}, 400, origin)
+      if (!searchSources.has(input.scope)) return json({error: '请选择知乎站内或全网。'}, 400, origin)
+      return searchKnowledge(env, query, input.scope, origin)
+    }
     const question = typeof input?.question === 'string' ? input.question.trim() : ''
     if (!question || question.length > 200) return json({error: '请输入 200 字以内的问题。'}, 400, origin)
     return getReply(env, question, origin)

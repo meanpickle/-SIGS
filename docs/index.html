@@ -48,10 +48,10 @@
   </style>
   <link rel="stylesheet" href="./companion.css">
   <link rel="modulepreload" href="./programs.js">
-  <link rel="modulepreload" href="./science.js">
   <link rel="modulepreload" href="./kanshan-voice.js">
   <script type="module" src="./site-update.js"></script>
   <script type="module" src="./chat.js"></script>
+  <script type="module" src="./knowledge.js"></script>
   <script type="module" src="./room/scene.js"></script>
 </head>
 <body>
@@ -77,7 +77,7 @@
     </section>
     <section id="try-chat" class="section" aria-labelledby="chat-heading">
       <h2 id="chat-heading">和看山聊一句</h2>
-      <p class="chat-note">可输入问题，也可说「播放阳关三叠」「暂停」或「下一首」。在线问答由知乎直答提供，全站每天共 2 次。请避免填写个人信息。</p>
+      <p class="chat-note">可输入问题，也可说「播放阳关三叠」「暂停」或「下一首」。在线问答全站每天共 2 次。请避免填写个人信息。</p>
       <kanshan-reply-voice id="reply-voice" sample="您好，我是看山。我刚泡了一杯茶，咱们坐下来，慢慢聊。"></kanshan-reply-voice>
       <form id="kanshan-chat" class="chat-form" data-service="https://kanshan-replies.zhoupc22.workers.dev">
         <label for="kanshan-question">您想问什么？</label>
@@ -87,7 +87,7 @@
           <button type="submit" class="button" disabled>发送</button>
           <button type="button" id="kanshan-mic" class="companion-control" aria-pressed="false" hidden>说话</button>
         </div>
-        <p id="kanshan-chat-status" role="status">正在连接问答服务…</p>
+        <p id="kanshan-chat-status" role="status"></p>
         <p id="kanshan-chat-reply" class="chat-reply" aria-live="polite" hidden></p>
       </form>
     </section>
@@ -123,10 +123,16 @@
       <h2 id="notes-heading">查资料</h2>
       <div class="companion-panel">
         <form id="science-search" class="companion-search">
-          <label class="companion-field" for="science-query">在内置科普资料中查找
-            <input id="science-query" type="search" maxlength="80" required placeholder="例如：月相、回声">
+          <label class="companion-field" for="science-query">关键词
+            <input id="science-query" name="query" type="search" maxlength="100" required placeholder="例如：为什么有的树冬天不落叶？">
           </label>
-          <button type="submit" class="companion-control">查找</button>
+          <label class="companion-field knowledge-scope" for="science-scope">搜索范围
+            <select id="science-scope" name="scope">
+              <option value="zhihu">知乎站内</option>
+              <option value="web">全网</option>
+            </select>
+          </label>
+          <button type="submit" class="companion-control" disabled>查找</button>
         </form>
         <p id="science-status" role="status"></p>
         <ul id="science-results" class="science-results" aria-label="资料结果"></ul>
