@@ -1,0 +1,42 @@
+:host { display:block; width:100%; color:#344c3c; font:inherit; }
+.room { position:relative; overflow:hidden; background:#f7eddf; border-radius:14px; }
+.stage { display:block; width:100%; height:auto; }
+.status { display:flex; gap:.45em; align-items:center; position:absolute; top:4%; left:3%; font:600 clamp(14px,1.6vw,21px)/1.4 system-ui,sans-serif; background:#fffcf3f2; padding:.25em .7em; border:1px solid #d9d6c5; border-radius:1em; }
+.status i { width:.45em; height:.45em; border-radius:50%; background:#568067; }
+.controls { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; padding:10px 3px 4px; }
+button { min-height:44px; padding:4px 13px; font:600 clamp(16px,1.6vw,21px)/1.35 system-ui,sans-serif; border:1px solid #b4beaf; color:#354d3d; border-radius:8px; background:#fffdf6; cursor:pointer; }
+button[aria-pressed=true] { background:#365a46; border-color:#365a46; color:white; }
+button:focus-visible { outline:3px solid #ad681e; outline-offset:2px; }
+button:disabled { opacity:.55; cursor:default; }
+.announce { position:absolute; width:1px;height:1px;clip-path:inset(50%);overflow:hidden; }
+.actor { transition:transform var(--travel,0ms) ease-in-out; }
+.facing { transform:scaleX(var(--face,1)); }
+.prop,.seated-legs,.reaction { display:none; }
+[data-pose=read] .paper,[data-pose=tea] .cup,[data-pose=water] .can,
+[data-pose=read] .seated-legs,[data-pose=tea] .seated-legs { display:inline; }
+[data-pose=read] .standing-legs,[data-pose=tea] .standing-legs { display:none; }
+:host([reacting]) .figure { visibility:hidden; }
+:host([reacting]) .reaction { display:inline; }
+.torso { transform-origin:163px 256px; animation:breathe 3.6s ease-in-out infinite; }
+[data-pose=moving] .one { transform-origin:142px 256px;animation:stride .4s ease-in-out infinite alternate; }
+[data-pose=moving] .two { transform-origin:181px 256px;animation:stride .4s ease-in-out infinite alternate-reverse; }
+[data-pose=moving] .torso { animation:bob .4s ease-in-out infinite alternate; }
+.cup { transform-origin:208px 205px; animation:sip 4.8s ease-in-out infinite; }
+.steam { animation:wisp 2s ease-out infinite; }
+.can { transform-origin:226px 216px; animation:pour 3.4s ease-in-out infinite; }
+.water { animation:drops 1.1s ease-in infinite; }
+.paper { transform-origin:170px 239px; animation:read 4s ease-in-out infinite; }
+.page { transform-origin:222px 225px;animation:turn 4s ease-in-out infinite; }
+.leaf { animation:fall 17s ease-in-out infinite; }.leaf.b{animation-delay:-9s}.leaf.c{animation-delay:-5s;animation-duration:21s}
+:host([paused]) .leaf { animation-play-state:paused; }
+@keyframes breathe { 50% { transform:scaleY(1.016); } }
+@keyframes bob { to { transform:translateY(-3px) rotate(1deg); } }
+@keyframes stride { from {transform:rotate(-17deg)} to {transform:rotate(20deg)} }
+@keyframes sip { 35%,56% {transform:translate(-14px,-43px) rotate(-12deg)} }
+@keyframes pour { 30%,70% {transform:rotate(18deg)} }
+@keyframes drops { from {transform:translate(0,0);opacity:0} 24% {opacity:1} to {transform:translate(7px,30px);opacity:0} }
+@keyframes read { 50% {transform:rotate(-3deg)} }
+@keyframes turn { 30%,55% {transform:scaleX(2.6)} }
+@keyframes wisp { to {transform:translateY(-6px);opacity:0} }
+@keyframes fall { 0%{opacity:0;transform:translate(0,0) rotate(-20deg)} 15%{opacity:.75} 55%{transform:translate(32px,70px) rotate(45deg)} 100%{opacity:0;transform:translate(10px,150px) rotate(100deg)} }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important;transition:none!important; } .leaves,.steam { display:none } }
