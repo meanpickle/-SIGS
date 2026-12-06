@@ -11,7 +11,7 @@ from . import database as db, programs, riddles
 from .local_model import local_model
 from .config import (ROOT, MODEL_KEY, MODEL, BASE_URL, MODEL_READY, MODEL_TIMEOUT,
                      MODEL_RETRIES, MODEL_MAX_TOKENS, MODEL_TEMPERATURE, MODEL_TOOLS,
-                     PROVIDER, CHAT_DAILY_LIMIT, CACHE_TTL)
+                     PROVIDER, CHAT_DAILY_LIMIT, SPEND_CAP, CACHE_TTL)
 
 DATA = ROOT / "backend" / "mock_data"
 def read_data(name):
@@ -129,7 +129,7 @@ def model_hint(private=False):
     if HEALTH["last_error"]:
         return "我连不上配置的模型服务（"+HEALTH["last_error"]+"）。请检查密钥、网络和模型名，然后再问我一次。"
     if quota_left()==0:
-        return "今天的问答额度已经用完了，明天会重新有。这个问题我先记下，明天再回答您；也可以先点节目听听。"
+        return "今天的问答次数已经用完了，明天会重新有。这个问题我先记下，明天再回答您；也可以先点节目听听。"
     return "这个问题我一时没答上来。您换个说法再问问？我也可以陪您聊做饭、诗词或生活里的事。"
 
 def fallback(text,private=False):
@@ -199,10 +199,18 @@ def spend():
     return spent_today()
 
 def quota_left():
-    if PROVIDER!="zhihu" or CHAT_DAILY_LIMIT<=0:return None
-    return max(CHAT_DAILY_LIMIT-spent_today(),0)
+    # Whichever ceiling is tighter wins, so one secret cannot overspend.
+    limits=[x for x in (CHAT_DAILY_LIMIT if PROVIDER=="zhihu" else None,SPEND_CAP or None) if x]
+    if not limits:return None
+    return max(min(limits)-spent_today(),0)
+
+class BudgetExhausted(RuntimeError):
+    pass
 
 async def completion(params):
+    # Every path goes through here, so the ceiling cannot be bypassed.
+    if SPEND_CAP and spent_today()>=SPEND_CAP:
+        raise BudgetExhausted("今日调用已达上限")
     HEALTH["requests"]+=1
     try:
         message=await asyncio.to_thread(request_completion,params)
@@ -219,6 +227,16 @@ async def completion(params):
         except Exception as retry:
             HEALTH["last_error"]=describe(retry)
             raise
+    spend()
+    # A thinking model can burn the whole budget on reasoning and return no
+    # answer. Retry once with room to think and still speak.
+    if not (getattr(message,"content","") or "").strip() and params.get("max_tokens"):
+        budget=min(max(params["max_tokens"]*3,MODEL_MAX_TOKENS),8192)
+        if budget>params["max_tokens"]:
+            params=dict(params,max_tokens=budget)
+            logging.getLogger(__name__).warning("Empty answer with reasoning only; retrying with %s tokens",budget)
+            message=await asyncio.to_thread(request_completion,params)
+            spend()
     HEALTH["last_error"]=None
     HEALTH["last_ok"]=datetime.now().isoformat(timespec="seconds")
     return message
@@ -229,24 +247,25 @@ async def answer_messages(messages):
     cached=cache_get(key)
     if cached:
         return cached,"cache"
-    if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0 and spent_today()>=CHAT_DAILY_LIMIT:
+    if quota_left()==0:
         return None,"quota"
     params=dict(model=MODEL,messages=messages)
     if PROVIDER!="zhihu":
         params.update(max_tokens=MODEL_MAX_TOKENS,temperature=MODEL_TEMPERATURE)
-    message=await completion(params)
+    try:
+        message=await completion(params)
+    except BudgetExhausted:
+        return None,"quota"
     reply=trim((getattr(message,"content","") or "").strip())
     if not reply:return None,None
-    if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0:
-        spend()
     cache_put(key,reply)
     return reply,"model"
 
 async def selftest():
     params=dict(model=MODEL,messages=[{"role":"user","content":"请用一句话问候王阿姨。"}])
     if PROVIDER!="zhihu":
-        # Zhida rejects extra fields; every other endpoint benefits from a cap.
-        params.update(max_tokens=64,temperature=MODEL_TEMPERATURE)
+        # Zhida rejects extra fields; every other endpoint needs room to think and answer.
+        params.update(max_tokens=MODEL_MAX_TOKENS,temperature=MODEL_TEMPERATURE)
     try:
         message=await completion(params)
     except Exception as exc:

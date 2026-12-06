@@ -38,7 +38,8 @@ def _number(name, default, low, high):
 
 MODEL_TIMEOUT = _number("LLM_TIMEOUT", 45, 5, 300)
 MODEL_RETRIES = int(_number("LLM_MAX_RETRIES", 1, 0, 5))
-MODEL_MAX_TOKENS = int(_number("LLM_MAX_TOKENS", 420, 64, 4096))
+# Thinking models bill reasoning tokens against this cap, so leave headroom.
+MODEL_MAX_TOKENS = int(_number("LLM_MAX_TOKENS", 1200, 64, 8192))
 MODEL_TEMPERATURE = _number("LLM_TEMPERATURE", 0.6, 0, 2)
 
 # Zhida accepts only model/messages/stream, so tools are never offered to it.
@@ -46,7 +47,9 @@ if PROVIDER == "zhihu":
     MODEL_TOOLS = False
 else:
     MODEL_TOOLS = os.getenv("LLM_TOOLS", "auto").strip().lower() not in ("off", "0", "false", "no")
-
 # The free tier allows two answers a day. Answer once, reuse, then spend carefully.
 CHAT_DAILY_LIMIT = int(_number("ZHIHU_CHAT_DAILY_LIMIT", 2, 0, 1000))
+# A hard ceiling on real model calls per day, for every provider. Billed by the
+# call, not by tokens, so a runaway conversation cannot drain the balance.
+SPEND_CAP = int(_number("LLM_DAILY_CALLS", 60, 0, 10000))
 CACHE_TTL = int(_number("LLM_CACHE_TTL", 604800, 0, 2592000))
