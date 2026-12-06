@@ -33,6 +33,20 @@ cd frontend && npm ci && npm run dev
 
 Vite 在控制台打印开发地址，代理本机 8765 端口的 API 与 WebSocket。重新构建请在 frontend 下执行 `npm run build`。打包版 Mac 入口同样加载根目录的 backend 源码与 frontend/dist。修改前端后需重新构建。
 
+### 用团队的 CosyVoice 语音包朗读
+
+在装有模型的机器上，使用 CosyVoice 推理环境运行服务。已有对应的参考 WAV 和准确转写时，加上下面两个音色参数。省略这两个参数会使用模型仓库的默认参考音色。
+
+```sh
+python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model /path/to/Fun-CosyVoice3-0.5B-2512 --reference-audio /path/to/voice.wav --reference-text "录音中的原话"
+```
+
+在 Agent 根目录的 `.env` 中设置 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 并重启 Agent。分机部署时填写模型服务器的可达地址。HTTPS 网关若要求 Bearer 凭证，将其放在服务端变量 `COSYVOICE_TOKEN`。启动 Agent 后，长辈端打开声音，新回复和手动朗读的人生故事都会调用 `POST /api/speech`。诊断时用下面的命令在 Agent 机器上生成一段新的录音。
+
+```sh
+curl --fail-with-body http://127.0.0.1:8765/api/speech -H 'Content-Type: application/json' -d '{"text":"窗边的花开了，咱们去看看。"}' -o reply.wav
+```
+
 ## 模型和本机数据
 
 完整包内置 Qwen3-4B-Instruct-2507 量化权重，首次自由提问时自动加载，与应用一起退出。模型用于一般问答和接续对话，天气和新闻没有实时数据。接入自选的 OpenAI-compatible Chat Completions 服务时，将根目录的 `.env.example` 复制为 `.env`，填写 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL` 后重启。接口需支持 tools 与 tool_calls。主动配置云模型后，当前输入、最近六轮可分享的对话和最多三条已分享偏好可发送至所选服务。保密话题走本地处理。请求故障时可使用随包模型。
