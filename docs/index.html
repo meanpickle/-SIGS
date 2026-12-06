@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fd">
+  <meta name="description" content="看山伴老是为长辈和家人设计的双屏陪伴作品。听喜欢的节目、查说法的出处，也把往事讲给家人听。">
+  <title>看山伴老｜家庭陪伴室</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color: #172b50; background: #f4f7fd; font: 18px/1.65 system-ui, "Microsoft YaHei", sans-serif; }
+    body { margin: 0; }
+    a { color: #234994; text-underline-offset: .2em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #234994; outline-offset: 4px; }
+    .wrap { width: min(1110px, calc(100% - 40px)); margin: auto; }
+    .top { display: flex; justify-content: space-between; gap: 16px; align-items: center; border-bottom: 1px solid #d5dfef; padding: 18px 0; }
+    .top strong { letter-spacing: .08em; }
+    .top a { font-size: .9rem; }
+    .hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(22px, 6vw, 80px); padding: clamp(30px, 7vw, 88px) 0; }
+    h1, h2, p, figure { margin: 0; }
+    h1, h2 { line-height: 1.25; }
+    h1 { font-family: "Songti SC", SimSun, serif; font-size: clamp(3rem, 7.5vw, 5.2rem); margin-bottom: 18px; }
+    .hero p { max-width: 28em; color: #405473; font-size: 1.15rem; }
+    .button { display: inline-block; background: #234994; color: white; padding: 11px 20px; border-radius: 6px; text-decoration: none; margin-top: 24px; font-weight: 650; }
+    .hero img { display: block; width: 100%; height: auto; border-radius: 16px; background: #e7eefc; }
+    .section { padding: 30px 0 40px; border-top: 1px solid #d5dfef; }
+    .section h2 { font-size: clamp(1.6rem, 4vw, 2.2rem); margin-bottom: 16px; }
+    .section > p { color: #405473; margin-bottom: 18px; }
+    details { background: white; border: 1px solid #d5dfef; border-radius: 8px; margin: 12px 0; }
+    summary { cursor: pointer; padding: 13px 17px; font-weight: 650; }
+    details p { padding: 0 17px 16px; }
+    footer { border-top: 1px solid #d5dfef; color: #405473; padding: 20px 0 32px; font-size: .9rem; }
+    @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .hero figure { grid-row: 2; } }
+  </style>
+</head>
+<body>
+  <header class="wrap top">
+    <strong>看山伴老</strong>
+    <a href="https://github.com/meanpickle/-SIGS">GitHub 项目</a>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">看山伴老</h1>
+        <p>给长辈和家人一间双屏陪伴室。听喜欢的节目，查一条说法的出处，也把讲过的往事留给家人。</p>
+        <a class="button" href="#preview">看功能示例</a>
+      </div>
+      <figure><img src="./kanshan.gif" alt="围着围巾的白狐看山" width="320" height="320"></figure>
+    </section>
+    <section id="preview" class="section" aria-labelledby="preview-heading">
+      <h2 id="preview-heading">陪伴室怎么用</h2>
+      <p>以下是公开展示的功能示例。完整交互可按项目说明在本机运行。</p>
+      <details open><summary>长辈端 · 听节目</summary><p>在大字菜单里选评书、戏曲或歌曲，可以点播、暂停和换一段。</p></details>
+      <details><summary>查资料 · 看原文</summary><p>在「查资料」搜索「月相」，可以看到本地科普摘要和 <a href="https://science.nasa.gov/moon/moon-phases/">NASA 月相原文</a>。完整版本也可配置知乎站内和全网搜索。</p></details>
+      <details><summary>家人端 · 读手记</summary><p>家人能在另一侧看到已分享的故事、提醒和求助状态。路演时可在一台电脑上同时展示两端。</p></details>
+      <a href="https://github.com/meanpickle/-SIGS#从源码启动">查看本机运行说明</a>
+    </section>
+  </main>
+  <footer><div class="wrap">看山伴老 · 项目公开展示</div></footer>
+</body>
+</html>
