@@ -122,5 +122,82 @@
     "title": "灯下归舟",
     "credit": "原创戏曲风过门 · 影画",
     "url": "/media/lantern.mp4"
+  },
+  {
+    "id": "moonlight",
+    "category": "song",
+    "title": "月光奏鸣曲（第一乐章）",
+    "credit": "贝多芬作曲 · Wikimedia Commons 公有领域录音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Moonlight_Sonata.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Moonlight_Sonata.ogg",
+    "license": "Public Domain Mark 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "artist": "Ludwig van Beethoven / ComputerHotline"
+  },
+  {
+    "id": "satie_gnossienne4",
+    "category": "song",
+    "title": "诺斯西安舞曲第四号",
+    "credit": "萨蒂作曲 · La Pianista 钢琴演奏",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Gnossienne_4_%28Satie%29.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gnossienne_4_(Satie).ogg",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "artist": "Erik Satie; performance: La Pianista"
+  },
+  {
+    "id": "mozart_sonata14",
+    "category": "song",
+    "title": "莫扎特第十四号钢琴奏鸣曲",
+    "credit": "莫扎特作曲 · La Pianista 钢琴演奏",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Mozart_-_Piano_Sonata_No._14.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Mozart_-_Piano_Sonata_No._14.ogg",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "artist": "Wolfgang Amadeus Mozart; performance: La Pianista"
+  },
+  {
+    "id": "rhapsody_blue_1924",
+    "category": "song",
+    "title": "蓝色狂想曲（1924 年历史录音）",
+    "credit": "格什温作曲 · 1924 年历史录音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Rhapsody_in_Blue_-_Original_1924_Recording.opus",
+    "source": "https://commons.wikimedia.org/wiki/File:Rhapsody_in_Blue_-_Original_1924_Recording.opus",
+    "license": "Public Domain Mark 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "artist": "George Gershwin; historical recording"
+  },
+  {
+    "id": "maple_leaf_rag_1916",
+    "category": "song",
+    "title": "枫叶拉格（1916 年钢琴卷录音）",
+    "credit": "Scott Joplin 作曲 · 依据 1916 年钢琴卷重制",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Maple_leaf_rag_-_played_by_Scott_Joplin_1916_V2.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Maple_leaf_rag_-_played_by_Scott_Joplin_1916_V2.ogg",
+    "license": "Public Domain Mark 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "artist": "Scott Joplin; audio recreation by Major Bloodnok"
+  },
+  {
+    "id": "mazurka_harmonica_1939",
+    "category": "song",
+    "title": "手风琴玛祖卡（1939 年田野录音）",
+    "credit": "Aaron Morgan 演奏 · 美国国会图书馆馆藏录音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Northern_California_Folk_Music_-_Mazurka.oga",
+    "source": "https://commons.wikimedia.org/wiki/File:Northern_California_Folk_Music_-_Mazurka.oga",
+    "license": "Public Domain (U.S. federal work)",
+    "license_url": "https://www.loc.gov/item/2017702061/",
+    "artist": "Aaron Morgan; recorded by Sidney Robertson Cowell"
+  },
+  {
+    "id": "lost_chord_1888",
+    "category": "song",
+    "title": "失落的和弦（1888 年留声机录音）",
+    "credit": "Arthur Sullivan 作曲 · Edison 圆筒历史录音",
+    "url": "https://commons.wikimedia.org/wiki/Special:Redirect/file/Edison_cylinder_Lost_Chord.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Edison_cylinder_Lost_Chord.ogg",
+    "license": "Public Domain (recording expired)",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "artist": "Arthur Sullivan; Edison Records"
   }
 ]
