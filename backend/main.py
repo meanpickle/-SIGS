@@ -147,8 +147,21 @@ async def origin_guard(req,next_handler):
 def status():
     local=agent.local_model.state()
     return {"app":"kanshan-banlao","version":"2.0","dnd":house.clock.do_not_disturb,
-        "model":"configured" if agent.MODEL_KEY and agent.MODEL else "local" if local!="unavailable" else "rules",
-        "local_model":local}
+        "model":"configured" if agent.MODEL_READY else "local" if local!="unavailable" else "rules",
+        "local_model":local,"cloud_model":agent.model_detail()}
+
+@app.get("/api/model")
+def model_info():
+    return agent.model_detail()
+
+@app.post("/api/model/test")
+async def model_test():
+    if not agent.MODEL_READY:
+        raise HTTPException(503,"未配置云端模型。请在 .env 中填写 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL。")
+    ok,reply=await agent.selftest()
+    if not ok:
+        raise HTTPException(502,reply)
+    return {"ok":True,"reply":reply,"detail":agent.model_detail()}
 
 @app.post("/api/demo/trigger_proactive")
 async def proactive():

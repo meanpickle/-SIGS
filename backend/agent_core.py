@@ -7,7 +7,8 @@ import re
 from datetime import datetime
 from . import database as db, programs, riddles
 from .local_model import local_model
-from .config import ROOT, MODEL_KEY, MODEL, BASE_URL
+from .config import (ROOT, MODEL_KEY, MODEL, BASE_URL, MODEL_READY, MODEL_TIMEOUT,
+                     MODEL_RETRIES, MODEL_MAX_TOKENS, MODEL_TEMPERATURE, MODEL_TOOLS)
 
 DATA = ROOT / "backend" / "mock_data"
 def read_data(name):
@@ -106,21 +107,90 @@ def execute(name,args,text):
         result["feed"]=("CARE_HINT" if args["category"]=="health_clue" else "MEMORY",dict(id=rid,category=args["category"],title="下次通话，问问最近休息得怎么样。" if args["category"]=="health_clue" else "家人分享了一段近况。"))
     return result
 
-def fallback(text):
+# Tool support is probed once per process so one rejection does not mute the model.
+HEALTH={"tools":MODEL_TOOLS,"last_error":None,"last_ok":None,"requests":0}
+
+def model_detail():
+    host=re.sub(r"^https?://","",BASE_URL or "api.openai.com").split("/")[0] if MODEL_READY else None
+    return {"configured":MODEL_READY,"model":MODEL or None,"endpoint":host,
+            "authenticated":bool(MODEL_KEY),"tools":HEALTH["tools"],
+            "requests":HEALTH["requests"],"last_ok":HEALTH["last_ok"],"last_error":HEALTH["last_error"]}
+
+def model_hint(private=False):
+    if private:
+        return "这段话按您的要求只在本机处理。本机模型还没准备好，所以我先记下来，不发给任何服务。"
+    if not MODEL_READY:
+        return "我现在只会固定的几件事。把根目录 .env.example 复制成 .env，填好 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL 再重启，我就能自由回答了。"
+    if HEALTH["last_error"]:
+        return "我连不上配置的模型服务（"+HEALTH["last_error"]+"）。请检查 .env 里的地址、密钥和网络，然后再问我一次。"
+    return "暂时没能生成回答。请再试一次，我可以陪您聊做饭、诗词或生活里的问题。"
+
+def fallback(text,private=False):
     if re.search("我(?:最)?喜欢什么|我(?:最)?爱听什么|上次喜欢",text):
         rows=db.rows("SELECT source_quote FROM memories WHERE category='preference' ORDER BY id DESC LIMIT 1")
         if rows: return frame("happy","您上次说过：“"+rows[0]["source_quote"][:65]+"”。今天还想接着聊吗？")
         return frame("idle","我这里还没有您喜欢什么的记录。您平时最喜欢听什么或做什么？")
-    return frame("idle","暂时没能生成回答。请再试一次，我可以陪您聊做饭、诗词或生活里的问题。")
+    return frame("idle",model_hint(private))
+
+def trim(text):
+    # A talkative model should be shortened, not silently discarded.
+    if not isinstance(text,str): return text
+    text=text.strip()
+    if len(text)<=1100: return text
+    stop=max(text.rfind(mark,0,1100) for mark in ("。","！","？","!","?","\n"))
+    return text[:stop+1] if stop>400 else text[:1100]
 
 def safe_text(text):
     return isinstance(text,str) and 0<len(text)<=1100 and not re.search("永远陪|只需要我|服用|剂量|诊断为|加药|停药|急救|保持原地|已经报警",text)
 
+def describe(exc):
+    cause=exc.__cause__ or exc
+    status=getattr(exc,"status_code",None) or getattr(cause,"status_code",None)
+    # Never echo the request body or key material back to a screen or log.
+    return type(cause).__name__+(" "+str(status) if status else "")
+
+def tool_refusal(exc):
+    status=getattr(exc,"status_code",None)
+    body=str(getattr(exc,"message","") or exc).lower()
+    return status in (400,404,415,422,501) and any(w in body for w in ("tool","function","unsupported","not supported","unrecognized"))
+
 def request_completion(params):
     # Keep SDK imports, DNS, TLS setup and remote I/O off the safety event loop.
     from openai import OpenAI
-    with OpenAI(api_key=MODEL_KEY,base_url=BASE_URL,timeout=12,max_retries=0) as client:
+    with OpenAI(api_key=MODEL_KEY or "no-key-required",base_url=BASE_URL,
+                timeout=MODEL_TIMEOUT,max_retries=MODEL_RETRIES) as client:
         return client.chat.completions.create(**params).choices[0].message
+
+async def completion(params):
+    HEALTH["requests"]+=1
+    try:
+        message=await asyncio.to_thread(request_completion,params)
+    except Exception as exc:
+        if params.get("tools") is None or not tool_refusal(exc):
+            HEALTH["last_error"]=describe(exc)
+            raise
+        # The endpoint speaks plain chat only. Drop the schemas and keep the conversation.
+        HEALTH["tools"]=False
+        params.pop("tools",None)
+        logging.getLogger(__name__).warning("Endpoint rejected tool definitions; continuing as plain chat")
+        try:
+            message=await asyncio.to_thread(request_completion,params)
+        except Exception as retry:
+            HEALTH["last_error"]=describe(retry)
+            raise
+    HEALTH["last_error"]=None
+    HEALTH["last_ok"]=datetime.now().isoformat(timespec="seconds")
+    return message
+
+async def selftest():
+    params=dict(model=MODEL,messages=[{"role":"user","content":"请用一句话问候王阿姨。"}],
+                max_tokens=64,temperature=MODEL_TEMPERATURE)
+    try:
+        message=await completion(params)
+    except Exception as exc:
+        return False,"调用失败："+describe(exc)
+    reply=(message.content or "").strip()
+    return (True,reply) if reply else (False,"服务返回了空回复。请确认 LLM_MODEL 名称正确。")
 
 CHAT_PROMPT = """你叫看山，用亲切的中文和长辈直接交谈。先回答对方真正问的问题，再按需要给一个例子。承接上文的追问，不反复自我介绍、复述问题或催人听节目。通常用二至四句话，问做法时，直接给可操作的三步及必要的量，不另推荐与问题无关的做法。讲故事、猜谜、接诗句时直接开始，而且记住本轮题目。给谜语时先不要揭晓答案。你不掌握实时新闻、天气或市场价格，不编造查询结果、家人的状态、记忆保存和播放操作。不确定就直说。健康问题不诊断，不建议调整药量。"""
 def model_messages(text,history,cloud=False):
@@ -175,29 +245,37 @@ async def converse(text, feed, valid, history=(), current_card=None):
         return view
     planned=local_calls(text)
     model_reply=None
-    if MODEL_KEY and MODEL and privacy(text)==(True,True) and all(t["shared"] for t in history):
+    private=privacy(text)!=(True,True)
+    # Unshared turns are filtered out of the payload, so one private turn no longer mutes the model.
+    if MODEL_READY and not private:
         try:
             prefs=db.rows("SELECT source_quote FROM memories WHERE category='preference' AND shared=1 ORDER BY id DESC LIMIT 3")
             context=json.dumps([r["source_quote"][:120] for r in prefs],ensure_ascii=False)
             messages=model_messages(text,history,cloud=True)
             if prefs:messages.insert(1,dict(role="user",content="供参考的既有偏好记录："+context))
-            params=dict(model=MODEL,messages=messages,tools=TOOLS)
+            params=dict(model=MODEL,messages=messages,max_tokens=MODEL_MAX_TOKENS,temperature=MODEL_TEMPERATURE)
+            if HEALTH["tools"]:params["tools"]=TOOLS
             for _ in range(3):
-                msg=await asyncio.to_thread(request_completion,params)
-                if not msg.tool_calls:
-                    model_reply=msg.content
+                msg=await completion(params)
+                if not getattr(msg,"tool_calls",None):
+                    model_reply=trim(msg.content)
                     break
+                tool_calls=getattr(msg,"tool_calls",None) or []
                 messages.append(msg.model_dump(exclude_none=True,include={"role","content","tool_calls"}))
-                for call in msg.tool_calls[:8]:
-                    args=json.loads(call.function.arguments)
+                for call in tool_calls[:8]:
+                    try:
+                        args=json.loads(call.function.arguments)
+                    except (ValueError,AttributeError):
+                        args={}
                     r=await apply(call.function.name,args if isinstance(args,dict) else {})
                     result=r.get("render",{}).get("speech_text",r.get("error",""))
-                    messages.append(dict(role="tool",tool_call_id=call.id,content=result))
+                    messages.append(dict(role="tool",tool_call_id=call.id,content=result or ""))
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             if os.getenv("KANSHAN_DEBUG_MODEL")=="1":
-                logging.getLogger(__name__).exception("Local model diagnostic")
-            cause=exc.__cause__ or exc
-            logging.getLogger(__name__).warning("Model unavailable; offline tools used (%s, %s)",type(cause).__name__,getattr(cause,"filename",None) or getattr(cause,"name",None) or type(exc).__name__)
+                logging.getLogger(__name__).exception("Cloud model diagnostic")
+            logging.getLogger(__name__).warning("Cloud model unavailable; offline tools used (%s)",describe(exc))
     for name,args in planned:
         await apply(name,args)
     for name in ("debunk_rumor","play_media","show_quick_menu"):
@@ -213,14 +291,15 @@ async def converse(text, feed, valid, history=(), current_card=None):
     if "record_memory" in results and privacy(text)!=(True,True):
         return results["record_memory"]["render"]
     if not safe_text(model_reply):
-        try:
-            model_reply=await local_model.answer(model_messages(text,history))
-        except (RuntimeError,OSError,ValueError,TimeoutError) as exc:
-            logging.getLogger(__name__).warning("Local conversation unavailable: %s",type(exc).__name__)
-        except Exception as exc:
-            logging.getLogger(__name__).warning("Local inference did not finish: %s",type(exc).__name__)
+        if local_model.state()!="unavailable":
+            try:
+                model_reply=trim(await local_model.answer(model_messages(text,history)))
+            except (RuntimeError,OSError,ValueError,TimeoutError) as exc:
+                logging.getLogger(__name__).warning("Local conversation unavailable: %s",type(exc).__name__)
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Local inference did not finish: %s",type(exc).__name__)
     if safe_text(model_reply):
         return frame("happy",model_reply.strip())
     if "record_memory" in results:return results["record_memory"]["render"]
-    return fallback(text)
+    return fallback(text,private)
 

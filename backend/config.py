@@ -9,5 +9,21 @@ IDLE_SECONDS = max(5, int(os.getenv("IDLE_SECONDS", "900")))
 RISK_WORDS = ("摔倒","跌倒","起不来","胸口痛","胸闷","喘不上气","救命","头晕站不稳","着火","煤气味")
 MODEL_KEY = os.getenv("LLM_API_KEY", "").strip()
 MODEL = os.getenv("LLM_MODEL", "").strip()
-BASE_URL = os.getenv("LLM_BASE_URL") or None
+BASE_URL = (os.getenv("LLM_BASE_URL") or "").strip() or None
+# A self-hosted gateway on the same machine answers without any key.
+MODEL_READY = bool(MODEL and (MODEL_KEY or BASE_URL))
+
+def _number(name, default, low, high):
+    try:
+        value = float(os.getenv(name, "").strip() or default)
+    except ValueError:
+        value = default
+    return min(max(value, low), high)
+
+MODEL_TIMEOUT = _number("LLM_TIMEOUT", 45, 5, 300)
+MODEL_RETRIES = int(_number("LLM_MAX_RETRIES", 1, 0, 5))
+MODEL_MAX_TOKENS = int(_number("LLM_MAX_TOKENS", 420, 64, 4096))
+MODEL_TEMPERATURE = _number("LLM_TEMPERATURE", 0.6, 0, 2)
+# Gateways without function calling still hold a conversation; let them.
+MODEL_TOOLS = os.getenv("LLM_TOOLS", "auto").strip().lower() not in ("off", "0", "false", "no")
 
