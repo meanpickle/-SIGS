@@ -85,8 +85,8 @@ class KanshanReplyVoice extends HTMLElement {
       button:focus-visible,input:focus-visible{outline:3px solid #456aa1;outline-offset:3px}
       p{font-size:.88em;line-height:1.5;margin:.25rem 0;color:#456}
       [role=status]:empty{display:none}
-    </style><div class="controls"><label><input type="checkbox">自动朗读回答</label><button type="button" data-sample>试听看山的声音</button><button type="button" data-reply hidden>用看山音色朗读</button><button type="button" data-browser hidden>用系统声音朗读</button></div>
-    <p>看山音色由在线 CosyVoice 合成。也可选择浏览器提供的系统声音。</p><p role="status"></p>`
+    </style><div class="controls"><label><input type="checkbox">自动朗读回答</label><button type="button" data-sample>试听看山的声音</button><button type="button" data-reply hidden>朗读回答</button></div>
+    <p>回答语音由在线 CosyVoice 合成。</p><p role="status"></p>`
     this.toggle = root.querySelector('input')
     // Set speech-endpoint to the team's public HTTPS /api/speech when deployed.
     const configured = this.getAttribute('speech-endpoint')
@@ -95,7 +95,6 @@ class KanshanReplyVoice extends HTMLElement {
       if (url.protocol === 'https:') this.defaultEndpoint = url.href
     }
     this.replyButton = root.querySelector('[data-reply]')
-    this.browserButton = root.querySelector('[data-browser]')
     this.sampleButton = root.querySelector('[data-sample]')
     this.sampleButton.hidden = !this.hasAttribute('sample')
     this.status = root.querySelector('[role=status]')
@@ -108,11 +107,10 @@ class KanshanReplyVoice extends HTMLElement {
     this.stop()
     this.toggle.onchange = () => {
       if (this.toggle.checked && this.parts.length) this.play('reply')
-      else if (this.kind === 'reply' || this.kind === 'browser') this.stop()
+      else if (this.kind === 'reply') this.stop()
     }
     this.sampleButton.onclick = () => this.kind === 'sample' ? this.stop() : this.play('sample')
     this.replyButton.onclick = () => this.kind === 'reply' ? this.stop() : this.play('reply')
-    this.browserButton.onclick = () => this.kind === 'browser' ? this.stop() : this.play('browser')
   }
 
   disconnectedCallback() { this.clear() }
@@ -121,17 +119,12 @@ class KanshanReplyVoice extends HTMLElement {
     this.job?.abort()
     this.job = null
     this.kind = null
-    if (this.utterance) {
-      this.utterance = null
-      window.speechSynthesis.cancel()
-    }
     if (!this.audio) return
     this.audio.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
     this.status.textContent = ''
-    this.replyButton.textContent = '用看山音色朗读'
-    this.browserButton.textContent = '用系统声音朗读'
+    this.replyButton.textContent = '朗读回答'
     this.sampleButton.textContent = '试听看山的声音'
   }
 
@@ -140,19 +133,15 @@ class KanshanReplyVoice extends HTMLElement {
     for (const url of this.clips || []) URL.revokeObjectURL(url)
     this.clips = []
     this.parts = []
-    this.replyText = ''
     this.resumeIndex = 0
     if (this.replyButton) this.replyButton.hidden = true
-    if (this.browserButton) this.browserButton.hidden = true
   }
 
   setReply(text, autoplay = true, endpoint) {
     this.clear()
     this.endpoint = endpoint || this.defaultEndpoint
     this.parts = this.endpoint ? [text] : chunks(text)
-    this.replyText = text
     this.replyButton.hidden = !this.parts.length
-    this.browserButton.hidden = !this.parts.length || !window.speechSynthesis || !window.SpeechSynthesisUtterance
     if (this.parts.length && autoplay && this.toggle.checked) this.play('reply')
   }
 
@@ -171,8 +160,6 @@ class KanshanReplyVoice extends HTMLElement {
       this.audio.play().catch(() => {
         if (this.job === job) this.fail('试听音频暂时无法播放。')
       })
-    } else if (kind === 'browser') {
-      this.readWithBrowser(this.job)
     } else {
       this.replyButton.textContent = '停止朗读'
       this.playPart(this.job)
@@ -219,34 +206,14 @@ class KanshanReplyVoice extends HTMLElement {
       if (job.signal.aborted) return
       if (error.name === 'NotAllowedError') {
         this.resumeIndex = index
-        this.fail('语音已准备好，请点「用看山音色朗读」播放。')
+        this.fail('语音已准备好，请点「朗读回答」播放。')
         return
       }
       const reason = error.name === 'TimeoutError' ? '看山语音合成等待超时。'
         : error.status === 429 ? '看山语音服务暂时达到调用限制。'
           : this.endpoint && error.status === 403 ? '这条回答的语音凭据已失效。' : '看山语音服务暂不可用。'
-      this.fail(reason + (this.browserButton.hidden ? '可以先阅读回答。' : '可以点「用系统声音朗读」。'))
+      this.fail(reason + '可以先阅读回答。')
     }
-  }
-
-  readWithBrowser(job) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      this.fail('在线语音暂不可用，可以先阅读文字回答。')
-      return
-    }
-    const utterance = new SpeechSynthesisUtterance(this.replyText)
-    utterance.lang = 'zh-CN'
-    utterance.rate = 0.85
-    const chinese = window.speechSynthesis.getVoices().find(voice => voice.localService && /^zh[-_]/i.test(voice.lang))
-    if (chinese) utterance.voice = chinese
-    this.utterance = utterance
-    this.browserButton.textContent = '停止系统朗读'
-    utterance.onend = () => { if (this.job === job) this.stop() }
-    utterance.onerror = () => {
-      if (this.job === job) this.fail('系统声音暂时无法播放，可以先阅读回答。')
-    }
-    this.status.textContent = '正在使用系统声音朗读。'
-    window.speechSynthesis.speak(utterance)
   }
 
   finishPart() {

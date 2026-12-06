@@ -14,8 +14,10 @@ GitHub Pages 的问答和查资料调用 Cloudflare Worker `kanshan-replies`。�
 
 部署时，以 `worker/index.mjs` 更新生产 Wrangler 配置的入口，保留 `fetch_redirect_error` 和现有 D1 绑定。新环境可用 `drizzle/0000_reply_quota.sql` 初始化数据库。部署后用 `/health` 确认 `replyProvider`、`searchReady` 与 `teamSpeech`。
 
-## 团队语音服务
+## 在线语音
 
-在生产 Worker 设置 `COSYVOICE_URL` 为团队模型网关的 HTTPS 合成地址。网关接收 `POST {"text":"回答原文"}` 并返回 WAV；需要鉴权时，在生产 Secret 中设置 `COSYVOICE_TOKEN`。模型、参考录音和转写留在运行 CosyVoice 的机器上。将模型绑定在回环地址，通过网关提供 HTTPS 访问。
+团队自托管时，将 `COSYVOICE_URL` 设为团队网关的 HTTPS 合成地址。网关接收 `POST {"text":"回答原文"}` 并返回 WAV。需要鉴权时，设置 Secret `COSYVOICE_TOKEN`。
 
-配置团队网关后，在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…`。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。团队网关待配置时，网页可使用公开 CosyVoice 合成。访客也可直接选择系统声音朗读。
+也可接入阿里云百炼华北 2（北京）工作空间的 CosyVoice。在 Worker 的 **Variables and Secrets** 添加 `DASHSCOPE_WORKSPACE_ID`（Text）和 `DASHSCOPE_API_KEY`（Secret）。默认用 `cosyvoice-v3-flash` 和云端预置音色 `longanyang`。可通过 `DASHSCOPE_COSYVOICE_MODEL` 和 `DASHSCOPE_COSYVOICE_VOICE` 指定其他兼容模型和音色。使用复刻音色时，填写百炼返回的音色 ID 和它对应的模型。团队网关优先于百炼。百炼按合成文本计费，公开站点每天最多发出六次百炼合成请求。[百炼 CosyVoice HTTP 接口](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api)
+
+配置后 `/health` 的 `speechProvider` 显示 `team` 或 `dashscope`。在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…` 并播放返回的 WAV。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。两种后端服务都待配置时，网页可尝试公共 CosyVoice。合成失败时页面显示文字回答。

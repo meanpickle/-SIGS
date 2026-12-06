@@ -2,6 +2,7 @@ const siteOrigin = 'https://kanshanforold.ccwu.cc'
 const allowedOrigins = new Set([siteOrigin, 'http://kanshanforold.ccwu.cc'])
 const replyDailyLimit = 2
 const searchDailyLimit = 30
+const dashscopeSpeechDailyLimit = 6
 const searchSources = new Map([['zhihu', 'zhihu_search'], ['web', 'global_search']])
 const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -42,8 +43,17 @@ const speechTicketSeconds = 900
 const maxReplyLength = 12000
 const encoder = new TextEncoder()
 
-function speechConfigured(env) {
-  try { return new URL(env.COSYVOICE_URL).protocol === 'https:' && Boolean(speechSecret(env)) } catch { return false }
+function dashscopeEndpoint(env) {
+  const workspace = env.DASHSCOPE_WORKSPACE_ID?.trim()
+  if (!workspace || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(workspace)) return null
+  return `https://${workspace}.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer`
+}
+
+function speechProvider(env) {
+  if (!speechSecret(env)) return null
+  if (URL.canParse(env.COSYVOICE_URL) && new URL(env.COSYVOICE_URL).protocol === 'https:') return 'team'
+  if (env.DB && env.DASHSCOPE_API_KEY?.trim() && dashscopeEndpoint(env)) return 'dashscope'
+  return null
 }
 
 function speechSecret(env) {
@@ -66,8 +76,34 @@ async function issueTicket(env, reply) {
   return expiry + '.' + signature
 }
 
+async function dashscopeSpeech(env, text) {
+  const signal = AbortSignal.timeout(70000)
+  const response = await fetch(dashscopeEndpoint(env), {
+    method: 'POST', redirect: 'error', signal,
+    headers: {Authorization: `Bearer ${env.DASHSCOPE_API_KEY.trim()}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      model: env.DASHSCOPE_COSYVOICE_MODEL?.trim() || 'cosyvoice-v3-flash',
+      input: {text, voice: env.DASHSCOPE_COSYVOICE_VOICE?.trim() || 'longanyang', format: 'wav', sample_rate: 24000},
+    }),
+  })
+  if (!response.ok) return response
+  const result = await response.json()
+  const url = new URL(result.output?.audio?.url)
+  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid synthesis result URL')
+  return fetch(url, {redirect: 'error', signal})
+}
+
+function teamSpeech(env, text) {
+  const headers = {'Content-Type': 'application/json'}
+  if (env.COSYVOICE_TOKEN) headers.Authorization = 'Bearer ' + env.COSYVOICE_TOKEN
+  return fetch(env.COSYVOICE_URL, {
+    method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(90000), body: JSON.stringify({text}),
+  })
+}
+
 async function readSpeech(request, env, origin) {
-  if (!speechConfigured(env)) return json({error: '团队语音服务尚未配置。'}, 503, origin)
+  const provider = speechProvider(env)
+  if (!provider) return json({error: '在线语音服务尚未配置。'}, 503, origin)
   const {text} = await readInput(request, 98304).catch(() => ({})) || {}
   if (typeof text !== 'string' || !text.trim() || text.length > maxReplyLength) {
     return json({error: '回答内容无效。'}, 400, origin)
@@ -83,12 +119,11 @@ async function readSpeech(request, env, origin) {
     return json({error: '朗读凭据与回答不符。'}, 403, origin)
   }
   try {
-    const headers = {'Content-Type': 'application/json'}
-    if (env.COSYVOICE_TOKEN) headers.Authorization = 'Bearer ' + env.COSYVOICE_TOKEN
-    const upstream = await fetch(env.COSYVOICE_URL, {
-      method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(90000),
-      body: JSON.stringify({text}),
-    })
+    if (provider === 'dashscope' && !await reserveSlot(env.DB, dashscopeSpeechDailyLimit, 'speech')) {
+      return json({error: '今天的公开语音次数已用完，请明天再试。'}, 429, origin)
+    }
+    const upstream = provider === 'dashscope' ? await dashscopeSpeech(env, text) : await teamSpeech(env, text)
+    if (upstream.status === 429) return json({error: '在线语音服务达到调用限制，请稍后再试。'}, 429, origin)
     if (!upstream.ok) throw new Error('Upstream HTTP error')
     const audio = await upstream.arrayBuffer()
     const header = new TextDecoder('latin1').decode(audio.slice(0, 12))
@@ -98,7 +133,7 @@ async function readSpeech(request, env, origin) {
       'Access-Control-Allow-Origin': origin, 'X-Content-Type-Options': 'nosniff',
     }})
   } catch {
-    return json({error: '团队语音服务暂不可用，文字回答仍可阅读。'}, 502, origin)
+    return json({error: '在线语音服务暂不可用，文字回答仍可阅读。'}, 502, origin)
   }
 }
 
@@ -176,7 +211,7 @@ async function getReply(env, question, origin) {
     const reply = result.choices?.[0]?.message?.content
     if (typeof reply === 'string' && reply.trim()) {
       const result = {reply: reply.trim(), provider}
-      if (speechConfigured(env) && result.reply.length <= maxReplyLength) {
+      if (speechProvider(env) && result.reply.length <= maxReplyLength) {
         result.speechTicket = await issueTicket(env, result.reply)
       }
       return json(result, 200, origin)
@@ -246,8 +281,9 @@ export default {
     if (pathname === '/health' && request.method === 'GET') {
       const provider = replyProvider(env)
       const ready = Boolean(provider && (provider !== 'glm' || glmEndpoint(env)))
+      const speech = speechProvider(env)
       return json({ready, replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
-        teamSpeech: speechConfigured(env)}, 200, origin)
+        teamSpeech: speech === 'team', speechProvider: speech}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
       return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>看山伴老在线问答</title><main><h1>看山伴老在线问答</h1><p><a href="${siteOrigin}/#try-chat">打开看山伴老的问答页面</a></p></main></html>`, {
