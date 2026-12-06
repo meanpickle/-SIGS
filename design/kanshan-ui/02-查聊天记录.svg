@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>看山伴老 · 查聊天记录</title>
+<defs>
+<linearGradient id="fur" x2=".85" y2="1">
+<stop stop-color="#ffffff"/>
+<stop offset=".58" stop-color="#fffefa"/>
+<stop offset="1" stop-color="#dcded9"/>
+</linearGradient>
+</defs>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="0" y="0" width="1440" height="103" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="0" y="102" width="1440" height="1" rx="0" fill="#c5ccda" stroke="none"/>
+<rect x="54" y="23" width="56" height="56" rx="3" fill="#ecf2ff" stroke="none"/>
+<g transform="translate(58 26) scale(.31)">
+<g>
+<path d="M47 148q-8 21-6 45m62-45 2 45" fill="none" stroke="#2a3031" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="27" y="185" width="24" height="13" rx="6" fill="#252b2e" stroke="none"/>
+<rect x="96" y="185" width="24" height="13" rx="6" fill="#252b2e" stroke="none"/>
+<path d="M36 84Q23 98 18 132 M111 91q24 6 29-21" fill="none" stroke="#2a3031" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 121Q32 51 41 20Q46 -1 55 8l12 17 21-1Q101 -3 107 8Q119 24 121 113Q125 158 83 161Q27 167 30 121Z" fill="url(#fur)" stroke="#607477" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="49" cy="51" r="3.4" fill="#242b2d"/>
+<circle cx="104" cy="51" r="3.4" fill="#242b2d"/>
+<ellipse cx="77" cy="54" rx="3" ry="17" fill="#252b2e"/>
+<path d="M67 46q5-4 11-3" fill="none" stroke="#546064" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<text x="126" y="65" font-size="32" fill="#182b49" font-weight="700">看山伴老</text>
+<g transform="translate(492 40)">
+<path d="M1 11l11-9 11 9 M5 10v12h14V10" fill="none" stroke="#4b596f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="526" y="61" font-size="26" fill="#4b596f" font-weight="500">陪伴首页</text>
+<rect x="644" y="23" width="183" height="57" rx="3" fill="#ecf2ff" stroke="none"/><rect x="644" y="77" width="183" height="4" fill="#194b9c"/>
+<g transform="translate(658 40)">
+<path d="M17 17l6 6 M19 10a9 9 0 1 1-18 0a9 9 0 1 1 18 0z" fill="none" stroke="#234994" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="692" y="61" font-size="26" fill="#234994" font-weight="700">查聊天记录</text>
+<g transform="translate(854 40)">
+<path d="M2 5h20v17H2z M2 10h20 M7 2v6 M17 2v6" fill="none" stroke="#4b596f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="888" y="61" font-size="26" fill="#4b596f" font-weight="500">事件档案</text>
+<g transform="translate(1030 40)">
+<path d="M12 5Q7 1 1 3v17q6-2 11 2q5-4 11-2V3q-6-2-11 2v17" fill="none" stroke="#4b596f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="1064" y="61" font-size="26" fill="#4b596f" font-weight="500">我的人生故事</text>
+<text x="64" y="201" font-size="54" font-family="Songti SC, SimSun, serif" font-weight="700" fill="#182b49" text-anchor="start">查聊天记录</text>
+<rect x="1050" y="137" width="326" height="82" rx="3" fill="white" stroke="#76859e" stroke-width="2"/>
+<text x="1213" y="188.2" font-size="30" font-weight="700" fill="#234994" text-anchor="middle">← 回去和看山聊聊</text>
+<text x="66" y="267" font-size="34" font-weight="400" fill="#182b49" text-anchor="start">王奶奶，想找哪次聊天？说个人名或一件事就行。</text>
+<rect x="64" y="303" width="990" height="98" rx="3" fill="white" stroke="#76859e" stroke-width="2"/>
+<g transform="translate(96 329)" fill="none" stroke="#234994" stroke-width="4">
+<circle cx="18" cy="18" r="15"/>
+<path d="m29 29 14 14"/>
+</g>
+<text x="170" y="369" font-size="42" font-weight="400" fill="#182b49" text-anchor="start">棉纺厂</text>
+<rect x="1074" y="303" width="302" height="98" rx="3" fill="#234994" stroke="#234994" stroke-width="2"/>
+<text x="1225" y="366.96" font-size="44" font-weight="700" fill="white" text-anchor="middle">说话找找</text>
+<text x="66" y="470" font-size="34" font-weight="600" fill="#182b49" text-anchor="start">找到了，咱们有两次聊到棉纺厂。</text>
+<rect x="64" y="498" width="1312" height="164" rx="3" fill="#ecf2ff" stroke="#c5ccda" stroke-width="2"/>
+<text x="88" y="560" font-size="30" font-weight="400" fill="#4b596f" text-anchor="start">12 月 3 日</text>
+<text x="286" y="562" font-size="40" font-weight="700" fill="#182b49" text-anchor="start">进棉纺厂的第一天</text>
+<text x="286" y="622" font-size="32" font-weight="400" fill="#182b49" text-anchor="start">您说：“我进厂那天，下着大雨。”</text>
+<rect x="1074" y="537" width="270" height="84" rx="3" fill="white" stroke="#76859e" stroke-width="2"/>
+<text x="1209" y="590.56" font-size="34" font-weight="700" fill="#234994" text-anchor="middle">看看那次聊天</text>
+<rect x="64" y="688" width="1312" height="164" rx="3" fill="#ecf2ff" stroke="#c5ccda" stroke-width="2"/>
+<text x="88" y="750" font-size="30" font-weight="400" fill="#4b596f" text-anchor="start">11 月 28 日</text>
+<text x="286" y="752" font-size="40" font-weight="700" fill="#182b49" text-anchor="start">和老周一起上夜班</text>
+<text x="286" y="812" font-size="32" font-weight="400" fill="#182b49" text-anchor="start">您说：“我和老周，是在棉纺厂上夜班认识的。”</text>
+<rect x="1074" y="727" width="270" height="84" rx="3" fill="white" stroke="#76859e" stroke-width="2"/>
+<text x="1209" y="780.56" font-size="34" font-weight="700" fill="#234994" text-anchor="middle">看看那次聊天</text>
+<rect x="0" y="0" width="1440" height="5" fill="#244aa4"/></svg>
