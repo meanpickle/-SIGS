@@ -1,14 +1,17 @@
 """The same five tools power local rehearsal and an OpenAI-compatible chat model."""
 import asyncio
+import hashlib
 import logging
 import os
 import json
 import re
+import time
 from datetime import datetime
 from . import database as db, programs, riddles
 from .local_model import local_model
 from .config import (ROOT, MODEL_KEY, MODEL, BASE_URL, MODEL_READY, MODEL_TIMEOUT,
-                     MODEL_RETRIES, MODEL_MAX_TOKENS, MODEL_TEMPERATURE, MODEL_TOOLS)
+                     MODEL_RETRIES, MODEL_MAX_TOKENS, MODEL_TEMPERATURE, MODEL_TOOLS,
+                     PROVIDER, CHAT_DAILY_LIMIT, CACHE_TTL)
 
 DATA = ROOT / "backend" / "mock_data"
 def read_data(name):
@@ -112,18 +115,22 @@ HEALTH={"tools":MODEL_TOOLS,"last_error":None,"last_ok":None,"requests":0}
 
 def model_detail():
     host=re.sub(r"^https?://","",BASE_URL or "api.openai.com").split("/")[0] if MODEL_READY else None
-    return {"configured":MODEL_READY,"model":MODEL or None,"endpoint":host,
+    return {"configured":MODEL_READY,"provider":PROVIDER,"model":MODEL or None,"endpoint":host,
             "authenticated":bool(MODEL_KEY),"tools":HEALTH["tools"],
+            "daily_limit":CHAT_DAILY_LIMIT if PROVIDER=="zhihu" else None,
+            "remaining_today":quota_left(),
             "requests":HEALTH["requests"],"last_ok":HEALTH["last_ok"],"last_error":HEALTH["last_error"]}
 
 def model_hint(private=False):
     if private:
         return "这段话按您的要求只在本机处理。本机模型还没准备好，所以我先记下来，不发给任何服务。"
     if not MODEL_READY:
-        return "我现在只会固定的几件事。把根目录 .env.example 复制成 .env，填好 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL 再重启，我就能自由回答了。"
+        return "我现在只会固定的几件事。在 .env 里填好 ZHIHU_ACCESS_SECRET，或者配上 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL，重启后我就能自由回答了。"
     if HEALTH["last_error"]:
-        return "我连不上配置的模型服务（"+HEALTH["last_error"]+"）。请检查 .env 里的地址、密钥和网络，然后再问我一次。"
-    return "暂时没能生成回答。请再试一次，我可以陪您聊做饭、诗词或生活里的问题。"
+        return "我连不上配置的模型服务（"+HEALTH["last_error"]+"）。请检查密钥、网络和模型名，然后再问我一次。"
+    if quota_left()==0:
+        return "今天的问答额度已经用完了，明天会重新有。这个问题我先记下，明天再回答您；也可以先点节目听听。"
+    return "这个问题我一时没答上来。您换个说法再问问？我也可以陪您聊做饭、诗词或生活里的事。"
 
 def fallback(text,private=False):
     if re.search("我(?:最)?喜欢什么|我(?:最)?爱听什么|上次喜欢",text):
@@ -157,9 +164,43 @@ def tool_refusal(exc):
 def request_completion(params):
     # Keep SDK imports, DNS, TLS setup and remote I/O off the safety event loop.
     from openai import OpenAI
+    # Zhihu verifies a per-request second-precision timestamp, so build it fresh
+    # here rather than reusing one captured at start-up.
+    headers={"X-Request-Timestamp":str(int(time.time()))} if PROVIDER=="zhihu" else None
     with OpenAI(api_key=MODEL_KEY or "no-key-required",base_url=BASE_URL,
+                default_headers=headers,
                 timeout=MODEL_TIMEOUT,max_retries=MODEL_RETRIES) as client:
         return client.chat.completions.create(**params).choices[0].message
+
+def cache_key(messages):
+    # Only the exact conversation state can reuse an answer.
+    body=json.dumps([{"role":m.get("role"),"content":m.get("content")} for m in messages],
+                    ensure_ascii=False,sort_keys=True)
+    return hashlib.sha256((PROVIDER+":"+MODEL+":"+body).encode("utf-8")).hexdigest()
+
+def cache_get(key):
+    if CACHE_TTL<=0:return None
+    rows=db.rows("SELECT reply,created_at FROM llm_cache WHERE key=? AND created_at > datetime('now',?)",
+                 (key,"-"+str(CACHE_TTL)+" seconds"))
+    return rows[0]["reply"] if rows else None
+
+def cache_put(key,reply):
+    db.insert("INSERT OR REPLACE INTO llm_cache(key,reply,model) VALUES(?,?,?)",(key,reply,MODEL))
+
+def spent_today():
+    today=datetime.now().strftime("%Y-%m-%d")
+    rows=db.rows("SELECT used FROM api_budget WHERE day=? AND name='chat'",(today,))
+    return rows[0]["used"] if rows else 0
+
+def spend():
+    today=datetime.now().strftime("%Y-%m-%d")
+    db.insert("INSERT INTO api_budget(day,name,used) VALUES(?, 'chat', 1) "
+              "ON CONFLICT(day,name) DO UPDATE SET used=used+1",(today,))
+    return spent_today()
+
+def quota_left():
+    if PROVIDER!="zhihu" or CHAT_DAILY_LIMIT<=0:return None
+    return max(CHAT_DAILY_LIMIT-spent_today(),0)
 
 async def completion(params):
     HEALTH["requests"]+=1
@@ -182,9 +223,24 @@ async def completion(params):
     HEALTH["last_ok"]=datetime.now().isoformat(timespec="seconds")
     return message
 
+async def answer_messages(messages):
+    """Return (text, source) where source is cache, model, quota or None."""
+    key=cache_key(messages)
+    cached=cache_get(key)
+    if cached:
+        return cached,"cache"
+    if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0 and spent_today()>=CHAT_DAILY_LIMIT:
+        return None,"quota"
+    message=await completion(dict(model=MODEL,messages=messages))
+    reply=trim((getattr(message,"content","") or "").strip())
+    if not reply:return None,None
+    if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0:
+        spend()
+    cache_put(key,reply)
+    return reply,"model"
+
 async def selftest():
-    params=dict(model=MODEL,messages=[{"role":"user","content":"请用一句话问候王阿姨。"}],
-                max_tokens=64,temperature=MODEL_TEMPERATURE)
+    params=dict(model=MODEL,messages=[{"role":"user","content":"请用一句话问候王阿姨。"}])
     try:
         message=await completion(params)
     except Exception as exc:
@@ -245,6 +301,7 @@ async def converse(text, feed, valid, history=(), current_card=None):
         return view
     planned=local_calls(text)
     model_reply=None
+    model_state=None
     private=privacy(text)!=(True,True)
     # Unshared turns are filtered out of the payload, so one private turn no longer mutes the model.
     if MODEL_READY and not private:
@@ -253,23 +310,28 @@ async def converse(text, feed, valid, history=(), current_card=None):
             context=json.dumps([r["source_quote"][:120] for r in prefs],ensure_ascii=False)
             messages=model_messages(text,history,cloud=True)
             if prefs:messages.insert(1,dict(role="user",content="供参考的既有偏好记录："+context))
-            params=dict(model=MODEL,messages=messages,max_tokens=MODEL_MAX_TOKENS,temperature=MODEL_TEMPERATURE)
-            if HEALTH["tools"]:params["tools"]=TOOLS
-            for _ in range(3):
-                msg=await completion(params)
-                if not getattr(msg,"tool_calls",None):
-                    model_reply=trim(msg.content)
-                    break
-                tool_calls=getattr(msg,"tool_calls",None) or []
-                messages.append(msg.model_dump(exclude_none=True,include={"role","content","tool_calls"}))
-                for call in tool_calls[:8]:
-                    try:
-                        args=json.loads(call.function.arguments)
-                    except (ValueError,AttributeError):
-                        args={}
-                    r=await apply(call.function.name,args if isinstance(args,dict) else {})
-                    result=r.get("render",{}).get("speech_text",r.get("error",""))
-                    messages.append(dict(role="tool",tool_call_id=call.id,content=result or ""))
+            if HEALTH["tools"]:
+                # Generic endpoints keep the full tool loop; the cache stores its final text.
+                params=dict(model=MODEL,messages=messages,tools=TOOLS)
+                for _ in range(3):
+                    msg=await completion(params)
+                    if not getattr(msg,"tool_calls",None):
+                        model_reply=trim(msg.content)
+                        break
+                    tool_calls=getattr(msg,"tool_calls",None) or []
+                    messages.append(msg.model_dump(exclude_none=True,include={"role","content","tool_calls"}))
+                    for call in tool_calls[:8]:
+                        try:
+                            args=json.loads(call.function.arguments)
+                        except (ValueError,AttributeError):
+                            args={}
+                        r=await apply(call.function.name,args if isinstance(args,dict) else {})
+                        result=r.get("render",{}).get("speech_text",r.get("error",""))
+                        messages.append(dict(role="tool",tool_call_id=call.id,content=result or ""))
+                if model_reply:cache_put(cache_key(messages),model_reply)
+            else:
+                # Plain-chat endpoints (Zhihu Zhida) answer from cache and spend quota last.
+                model_reply,model_state=await answer_messages(messages)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

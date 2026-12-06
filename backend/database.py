@@ -24,6 +24,8 @@ def init():
         CREATE TABLE IF NOT EXISTS sos_events(id INTEGER PRIMARY KEY,trigger_source TEXT NOT NULL,trigger_text TEXT,status TEXT DEFAULT 'SENT',handler_name TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
         CREATE UNIQUE INDEX IF NOT EXISTS active_sos ON sos_events((1)) WHERE status != 'RESOLVED';
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+        CREATE TABLE IF NOT EXISTS llm_cache(key TEXT PRIMARY KEY,reply TEXT NOT NULL,model TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS api_budget(day TEXT NOT NULL,name TEXT NOT NULL,used INTEGER DEFAULT 0,PRIMARY KEY(day,name));
         """)
 
 def rows(query, args=()):

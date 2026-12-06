@@ -28,7 +28,7 @@ def api(base,path,body=None):
 @contextmanager
 def server(folder,other=None):
     p=port()
-    env={**os.environ,"KANSHAN_ROOT":str(ROOT),"KANSHAN_DB":str(Path(folder)/"qa.db"),"KANSHAN_PORT":str(p),"LLM_API_KEY":"","LLM_MODEL":"","IDLE_SECONDS":"900",**(other or {})}
+    env={**os.environ,"KANSHAN_ROOT":str(ROOT),"KANSHAN_DB":str(Path(folder)/"qa.db"),"KANSHAN_PORT":str(p),"LLM_API_KEY":"","LLM_MODEL":"","LLM_BASE_URL":"","ZHIHU_ACCESS_SECRET":"","IDLE_SECONDS":"900",**(other or {})}
     cmd=[os.environ["KANSHAN_TEST_BIN"]] if "KANSHAN_TEST_BIN" in os.environ else [sys.executable,str(ROOT/"run.py")]
     log=tempfile.TemporaryFile(mode="w+b")
     proc=subprocess.Popen(cmd+["--no-browser"],env=env,stdout=log,stderr=log)
