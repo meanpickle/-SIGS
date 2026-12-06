@@ -1,19 +1,22 @@
-import React,{useState,useCallback} from 'react'
+import React,{useState,useCallback,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import ElderView from './components/ElderView'
 import ChildView from './components/ChildView'
 import DemoToolbar from './components/DemoToolbar'
 import useWebSocket from './hooks/useWebSocket'
 import './style.css'
+import ArchivePages from './components/ArchivePages'
+import './large-ui.css'
 const blank={life_stories:[],memories:[],reminders:[],events:[]}
 const initial={pet_mood:'idle',speech_text:'正在连接本机陪伴室。',ui_card:{card_type:'NONE',title:'',buttons:[]}}
 function utc(){return new Date().toISOString().replace('T',' ').slice(0,19)}
 function merge(list,r){let old=list.find(x=>x.id===r.id);return [{created_at:utc(),...old,...r},...list.filter(x=>x.id!==r.id)]}
 function App(){
+ const [page,setPage]=useState('home'),[history,setHistory]=useState([])
  const [view,setView]=useState(initial),[data,setData]=useState(blank),[event,setEvent]=useState(null),[dnd,setDnd]=useState(false)
  const [sound,changeSound]=useState(()=>localStorage.getItem('kanshan.sound')!=='off')
  const setSound=v=>{localStorage.setItem('kanshan.sound',v?'on':'off');changeSound(v)}
- const elder=useWebSocket('elder',p=>{if(p.type==='ELDER_RENDER')setView(p);if(p.type==='SETTINGS')setDnd(p.dnd)})
+ const elder=useWebSocket('elder',p=>{if(p.type==='ELDER_RENDER'){setView(p);if(p.speech_text)setHistory(h=>[...h,{id:Date.now(),role:'看山',text:p.speech_text}])};if(p.type==='SETTINGS')setDnd(p.dnd)})
  const child=useWebSocket('child',p=>{
   if(p.type==='SNAPSHOT'){setData(p);setEvent(p.events.find(x=>x.status!=='RESOLVED')||null)}
   if(p.type==='SOS_ALERT'){setEvent(p);setData(d=>({...d,events:merge(d.events,p)}))}
@@ -22,8 +25,10 @@ function App(){
    if(k)setData(d=>({...d,[k]:merge(d[k],p.data)}))
   }
  })
+ useEffect(()=>{if(view.ui_card?.card_type==='SOS_ALERT')setPage('home')},[view])
  const act=useCallback((action,payload={})=>elder.send({type:'UI_ACTION',action,payload}),[elder.send])
- return <div className="shell"><DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/><main><ElderView {...{view,dnd,act,sound,setSound,online:elder.online,send:elder.send}}/><ChildView {...{data,event,online:child.online,send:child.send}}/></main><footer className="page-foot">看山伴老 <span>·</span> 家庭双屏演示</footer></div>
+ const sendMessage=useCallback(p=>{const ok=elder.send(p);if(ok&&p.type==='USER_MESSAGE')setHistory(h=>[...h,{id:Date.now(),role:'您说',text:p.text}]);return ok},[elder.send])
+ return <div className="shell"><DemoToolbar {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/><nav className="page-nav" aria-label="主要页面">{[['home','陪伴首页'],['history','查聊天记录'],['events','事件档案'],['stories','我的人生故事']].map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav><main><div hidden={page!=='home'}><ElderView {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>{page!=='home'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}<details className="family-panel" open={event&&event.status!=='RESOLVED'?true:undefined}><summary>家人手记与求助处理</summary><ChildView {...{data,event,online:child.online,send:child.send}}/></details></main><footer className="page-foot">看山伴老 <span>·</span> 家庭双屏演示</footer></div>
 }
 createRoot(document.getElementById('root')).render(<App/>)
 
