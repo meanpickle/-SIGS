@@ -105,6 +105,7 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  {urgent?<div className={'sos-screen '+(c.event.status==='ACKNOWLEDGED'?'received':'')} role="alert"><Icon size={65} name={c.event.status==='ACKNOWLEDGED'?'check':'SOS'}/><h2>{c.event.status==='ACKNOWLEDGED'?'家人已接手':'正在呼叫家人'}</h2><p>{view.speech_text}</p><div>双屏演示 · 未呼叫急救服务</div></div>:<>
  {publicDemo?<div className="demo-room"><kanshan-room mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/></div>:
  <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>}
+ <div className="conversation">
  <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||(voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别刚才的话…':'慢慢说，我在听。')):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
  {publicDemo&&sound&&!dnd&&!waiting&&!voice.listening&&(audio?
    <audio controls autoPlay src={audio} aria-label="朗读看山的回答" onPlay={()=>setReading(true)} onPause={()=>setReading(false)} onEnded={()=>setReading(false)} onError={()=>{setAudio(null);setReading(false);setFailedTicket(view.speechTicket)}}/>:
@@ -115,6 +116,7 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
      </button>
      {systemNotice&&<p className="notice" role="status">{systemNotice}</p>}
    </div>:audioState&&<p className="notice" role="status">{audioState}</p>)}
+ </div>
  <div className="intent">
  {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
  {(kind==='RIDDLE'||kind==='RIDDLE_END')&&<div className="chat-ideas">{kind==='RIDDLE'&&<><button onClick={()=>sayText('给我一点提示')}>给个提示</button><button onClick={()=>sayText('揭晓答案')}>揭晓答案</button></>}<button onClick={()=>sayText(kind==='RIDDLE'?'换一道':'再给我出个谜语')}>再猜一道</button></div>}
