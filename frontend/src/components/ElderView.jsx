@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import Icon from './Icon'
-import Portrait from './Portrait'
+import '../../../docs/room/scene.js'
 import MediaPlayer from './MediaPlayer'
 import ProgramList from './ProgramList'
 import useVoice from '../hooks/useVoice'
@@ -31,7 +31,7 @@ export default function ElderView({view,dnd,online,send,act,sound,active}){
  return <section className={'elder '+(urgent?'urgent':'')} aria-label="长辈端">
  <div className="elder-head"><div className="room-title"><span className="sun-icon"><Icon name="sun" size={28}/></span><h1>王奶奶，您好呀！</h1></div><button className="sos" disabled={!online||urgent} onClick={()=>send({type:'SOS_TRIGGER',source:'BUTTON'})}><Icon name="SOS" size={28}/>一键呼救</button></div>
  {urgent?<div className={'sos-screen '+(c.event.status==='ACKNOWLEDGED'?'received':'')} role="alert"><Icon size={65} name={c.event.status==='ACKNOWLEDGED'?'check':'SOS'}/><h2>{c.event.status==='ACKNOWLEDGED'?'家人已接手':'正在呼叫家人'}</h2><p>{view.speech_text}</p><div>本机双屏演示 · 未呼叫急救服务</div></div>:<>
- <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>
+ <div style={{width:"min(100%, 850px)",margin:"0 auto"}}><kanshan-room mode={voice.listening||typing?'listen':waiting||kind==='KNOWLEDGE'?'work':kind==='MEDIA_PLAYER'?'music':''} gif-base="/kanshan" inactive={active?undefined:''}/></div>
  <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||'慢慢说，我在听。'):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
  <div className="intent">
  {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
