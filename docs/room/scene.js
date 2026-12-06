@@ -126,6 +126,7 @@ class KanshanRoom extends HTMLElement {
     const visible=!document.hidden && this.visible!==false && !this.hasAttribute('inactive')
     const duration=!restore && visible && !media.matches ? Math.max(600,Math.min(2600,Math.abs(delta)*7)):0
     const status=root.querySelector('.status span')
+    const modeLabel=modes[this.getAttribute('mode')]
     this.step=action
     this.actor.dataset.pose=duration?'moving':action
     this.actor.style.setProperty('--travel',duration+'ms')
@@ -136,11 +137,11 @@ class KanshanRoom extends HTMLElement {
     const settle=()=>{
       this.actor.dataset.pose=action
       root.querySelector('.facing').style.setProperty('--face',action==='water'?'-1':'1')
-      status.textContent=target.note
+      status.textContent=modeLabel||target.note
       if(manual)root.querySelector('.announce').textContent=target.note
       if(visible&&!this.paused) this.later(()=>this.go(order[(order.indexOf(action)+1)%order.length],false),manual?14000:8500)
     }
-    if(duration){status.textContent='正在走动';this.later(settle,duration)}else settle()
+    if(duration){status.textContent=modeLabel||'正在走动';this.later(settle,duration)}else settle()
   }
 }
 if(!customElements.get('kanshan-room'))customElements.define('kanshan-room',KanshanRoom)

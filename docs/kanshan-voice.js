@@ -81,94 +81,91 @@ class KanshanReplyVoice extends HTMLElement {
       .controls{display:flex;align-items:center;gap:.65rem 1rem;flex-wrap:wrap}
       label{display:inline-flex;align-items:center;gap:.5rem;font-weight:650;cursor:pointer}
       input{width:1.15rem;height:1.15rem;accent-color:#234994}
-      button{font:inherit;color:inherit;background:white;border:1px solid #8798a9;border-radius:.45rem;padding:.25rem .8rem;cursor:pointer}
+      button{font:inherit;color:inherit;background:white;border:1px solid #8798a9;border-radius:.45rem;padding:.25rem .8rem;min-height:48px;cursor:pointer}
       button:focus-visible,input:focus-visible{outline:3px solid #456aa1;outline-offset:3px}
       p{font-size:.88em;line-height:1.5;margin:.25rem 0;color:#456}
       [role=status]:empty{display:none}
-    </style><div class="controls"><label><input type="checkbox">用看山的声音朗读回答</label><button type="button" hidden>朗读回答</button></div>
-    <p>开启后，将回答文字发给 Hugging Face 上的 CosyVoice 合成语音。</p><p role="status"></p>`
+    </style><div class="controls"><label><input type="checkbox">自动朗读回答</label><button type="button" data-sample>试听看山的声音</button><button type="button" data-reply hidden>朗读回答</button></div>
+    <p>朗读时会将回答发给 CosyVoice 合成语音。在线语音不可用时，尝试浏览器朗读。</p><p role="status"></p>`
     this.toggle = root.querySelector('input')
-    this.toggle.checked = false
     // Set speech-endpoint to the team's public HTTPS /api/speech when deployed.
-    this.endpoint = this.getAttribute('speech-endpoint')
-    if (this.endpoint) {
-      const url = new URL(this.endpoint, location.href)
-      if (url.protocol !== 'https:') throw new Error('Speech endpoint must use HTTPS')
-      this.endpoint = url.href
-      root.querySelector('p').textContent = '开启后，将回答文字交给看山伴老的语音服务朗读。'
+    const configured = this.getAttribute('speech-endpoint')
+    if (configured) {
+      const url = new URL(configured, location.href)
+      if (url.protocol === 'https:') this.defaultEndpoint = url.href
     }
-    this.button = root.querySelector('button')
+    this.replyButton = root.querySelector('[data-reply]')
+    this.sampleButton = root.querySelector('[data-sample]')
+    this.sampleButton.hidden = !this.hasAttribute('sample')
     this.status = root.querySelector('[role=status]')
     this.audio = new Audio()
-    this.audio.addEventListener('ended', () => this.finishPart())
-    this.audio.addEventListener('error', () => {
-      if (this.audio.error && this.job) this.fail('音频播放失败，可以重新朗读。')
+    this.audio.addEventListener('ended', () => {
+      if (this.audio.ended) this.finishPart()
     })
-    this.defaultEndpoint = this.endpoint
     this.clips = []
     this.parts = []
-    this.sample = this.getAttribute('sample') || ''
     this.stop()
     this.toggle.onchange = () => {
-      if (this.enabled && this.reply) this.play()
-      else this.stop()
+      if (this.toggle.checked && this.parts.length) this.play('reply')
+      else if (this.kind === 'reply') this.stop()
     }
-    this.button.onclick = () => this.job ? this.stop() : this.play()
+    this.sampleButton.onclick = () => this.kind === 'sample' ? this.stop() : this.play('sample')
+    this.replyButton.onclick = () => this.kind === 'reply' ? this.stop() : this.play('reply')
   }
 
-  setTeamAvailable(available) {
-    this.teamAvailable = available
-    if (!this.defaultEndpoint) this.shadowRoot.querySelector('p').textContent = available
-      ? '开启后，在线回答由团队的看山语音服务朗读。'
-      : '开启后，将回答文字发给 Hugging Face 上的 CosyVoice 合成语音。'
-  }
-
-  get enabled() { return Boolean(this.toggle?.checked) }
   disconnectedCallback() { this.clear() }
 
   stop() {
     this.job?.abort()
     this.job = null
+    this.kind = null
+    if (this.utterance) {
+      this.utterance = null
+      window.speechSynthesis.cancel()
+    }
     if (!this.audio) return
     this.audio.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
     this.status.textContent = ''
-    this.button.hidden = this.reply ? !this.enabled : !this.sample
-    this.button.textContent = this.reply ? '朗读回答' : '试听看山的声音'
+    this.replyButton.textContent = '朗读回答'
+    this.sampleButton.textContent = '试听看山的声音'
   }
 
   clear() {
-    this.reply = false
-    this.endpoint = this.defaultEndpoint
+    this.stop()
     for (const url of this.clips || []) URL.revokeObjectURL(url)
     this.clips = []
     this.parts = []
-    this.stop()
+    if (this.replyButton) this.replyButton.hidden = true
   }
 
   setReply(text, autoplay = true, endpoint) {
     this.clear()
     this.endpoint = endpoint || this.defaultEndpoint
-    if (this.teamAvailable && !this.endpoint) {
-      this.status.textContent = '这条回答暂时只有文字。'
-      return
-    }
     this.parts = this.endpoint ? [text] : chunks(text)
-    this.reply = this.parts.length > 0
-    this.button.hidden = !this.parts.length || !this.enabled
-    if (!this.button.hidden && autoplay) this.play()
+    this.replyButton.hidden = !this.parts.length
+    if (this.parts.length && autoplay && this.toggle.checked) this.play('reply')
   }
 
-  play() {
+  play(kind) {
     this.stop()
-    if (this.reply && !this.enabled) return
-    if (!this.parts.length && this.sample) this.parts = chunks(this.sample)
-    if (!this.parts.length) return
+    this.dispatchEvent(new Event('voice-start'))
+    this.kind = kind
     this.job = new AbortController()
     this.index = 0
-    this.button.textContent = '停止朗读'
-    this.playPart(this.job)
+    if (kind === 'sample') {
+      const job = this.job
+      this.sampleButton.textContent = '停止试听'
+      this.audio.src = new URL('./kanshan-greeting.wav', import.meta.url).href
+      this.audio.playbackRate = 0.85
+      this.audio.play().catch(() => {
+        if (this.job === job) this.fail('试听音频暂时无法播放。')
+      })
+    } else {
+      this.replyButton.textContent = '停止朗读'
+      this.playPart(this.job)
+    }
   }
 
   fail(message) {
@@ -178,48 +175,54 @@ class KanshanReplyVoice extends HTMLElement {
 
   async playPart(job) {
     const index = this.index
-    let timer
     try {
-      // The greeting was generated with the branch's reference voice and ships with Pages.
-      if (!this.reply && !this.endpoint) {
-        this.audio.src = new URL('./kanshan-greeting.wav', import.meta.url).href
-      } else {
-        if (!this.clips[index]) {
-          this.status.textContent = '看山正在准备语音…'
-          timer = setTimeout(() => {
-            if (this.job === job) this.fail('合成等待超时，可以点「朗读回答」重试。')
-          }, 120000)
-          const text = this.parts[index]
-          const clip = this.endpoint
-            ? await readWav(await fetchOK(this.endpoint, {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({text}), signal: job.signal,
-              }))
-            : await synthesize(text, job.signal)
-          if (job.signal.aborted) return
-          this.clips[index] = URL.createObjectURL(clip)
-        }
-        this.audio.src = this.clips[index]
+      if (!this.clips[index]) {
+        this.status.textContent = '看山正在准备语音…'
+        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(this.endpoint ? 95000 : 45000)])
+        const text = this.parts[index]
+        const clip = this.endpoint
+          ? await readWav(await fetchOK(this.endpoint, {
+              method: 'POST', headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({text}), signal,
+            }))
+          : await synthesize(text, signal)
+        if (job.signal.aborted) return
+        this.clips[index] = URL.createObjectURL(clip)
       }
+      this.audio.src = this.clips[index]
       this.audio.playbackRate = this.endpoint ? 1 : 0.85
       this.audio.preservesPitch = true
       await this.audio.play()
       if (!job.signal.aborted) this.status.textContent = '看山正在朗读…'
     } catch (error) {
-      if (!job.signal.aborted) this.fail(error.name === 'NotAllowedError'
-        ? '语音已准备好，点「朗读回答」即可播放。'
-        : (this.endpoint ? '团队语音服务暂不可用，可以稍后重试。' : '在线语音暂不可用，公共服务有使用额度。您可以先阅读回答，稍后再试。'))
-    } finally { clearTimeout(timer) }
+      if (job.signal.aborted) return
+      if (error.name === 'NotAllowedError') this.fail('语音已准备好，点「朗读回答」即可播放。')
+      else this.readWithBrowser(job)
+    }
+  }
+
+  readWithBrowser(job) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      this.fail('在线语音暂不可用，可以先阅读文字回答。')
+      return
+    }
+    const utterance = new SpeechSynthesisUtterance(this.parts.slice(this.index).join(''))
+    utterance.lang = 'zh-CN'
+    utterance.rate = 0.85
+    this.utterance = utterance
+    utterance.onend = () => { if (this.job === job) this.stop() }
+    utterance.onerror = () => {
+      if (this.job === job) this.fail('暂时无法朗读。可以再点一次「朗读回答」，或先阅读文字。')
+    }
+    this.status.textContent = '在线语音暂不可用，正在使用浏览器朗读。'
+    window.speechSynthesis.speak(utterance)
   }
 
   finishPart() {
     if (!this.job) return
     this.index += 1
-    if (this.index < this.parts.length) this.playPart(this.job)
-    else {
-      this.stop()
-      this.button.textContent = this.reply ? '再听一次' : '试听看山的声音'
-    }
+    if (this.kind === 'reply' && this.index < this.parts.length) this.playPart(this.job)
+    else this.stop()
   }
 }
 

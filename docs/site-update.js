@@ -1,6 +1,6 @@
 const updateNotice = document.querySelector('#site-update')
 const resources = new Set([new URL(window.location.pathname, window.location.origin).href])
-for (const element of document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]')) {
+for (const element of document.querySelectorAll('script[src], link[rel="stylesheet"][href], link[rel="modulepreload"][href], img[src]')) {
   const url = new URL(element.src || element.href, document.baseURI)
   if (url.origin === window.location.origin) resources.add(url.href)
 }
