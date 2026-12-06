@@ -104,6 +104,7 @@ class KanshanReplyVoice extends HTMLElement {
     this.audio.addEventListener('error', () => {
       if (this.audio.error && this.job) this.fail('音频播放失败，可以重新朗读。')
     })
+    this.defaultEndpoint = this.endpoint
     this.clips = []
     this.parts = []
     this.sample = this.getAttribute('sample') || ''
@@ -113,6 +114,13 @@ class KanshanReplyVoice extends HTMLElement {
       else this.stop()
     }
     this.button.onclick = () => this.job ? this.stop() : this.play()
+  }
+
+  setTeamAvailable(available) {
+    this.teamAvailable = available
+    if (!this.defaultEndpoint) this.shadowRoot.querySelector('p').textContent = available
+      ? '开启后，在线回答由团队的看山语音服务朗读。'
+      : '开启后，将回答文字发给 Hugging Face 上的 CosyVoice 合成语音。'
   }
 
   get enabled() { return Boolean(this.toggle?.checked) }
@@ -132,15 +140,21 @@ class KanshanReplyVoice extends HTMLElement {
 
   clear() {
     this.reply = false
+    this.endpoint = this.defaultEndpoint
     for (const url of this.clips || []) URL.revokeObjectURL(url)
     this.clips = []
     this.parts = []
     this.stop()
   }
 
-  setReply(text, autoplay = true) {
+  setReply(text, autoplay = true, endpoint) {
     this.clear()
-    this.parts = chunks(text)
+    this.endpoint = endpoint || this.defaultEndpoint
+    if (this.teamAvailable && !this.endpoint) {
+      this.status.textContent = '这条回答暂时只有文字。'
+      return
+    }
+    this.parts = this.endpoint ? [text] : chunks(text)
     this.reply = this.parts.length > 0
     this.button.hidden = !this.parts.length || !this.enabled
     if (!this.button.hidden && autoplay) this.play()

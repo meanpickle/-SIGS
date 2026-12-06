@@ -13,17 +13,22 @@ let notes
 async function checkHealth() {
   try {
     const response = await fetch(service + '/health', {cache: 'no-store', signal: AbortSignal.timeout(8000)})
-    return response.ok && (await response.json()).ready === true
+    if (!response.ok) return false
+    const health = await response.json()
+    voice.setTeamAvailable(health.teamSpeech === true)
+    return health.ready === true
   } catch {
     return false
   }
 }
 
-function showReply(text, label) {
+function showReply(text, label, ticket) {
   output.textContent = text
   output.hidden = false
   status.textContent = label
-  voice.setReply(text)
+  const endpoint = ticket ? new URL('/api/speech', service) : null
+  if (endpoint) endpoint.searchParams.set('ticket', ticket)
+  voice.setReply(text, true, endpoint?.href)
 }
 
 async function showScienceNote(question) {
@@ -77,7 +82,7 @@ form.addEventListener('submit', async event => {
       status.textContent = result.error || '暂时没有收到回复，请稍后再试。'
       return
     }
-    showReply(result.reply, '看山回复了。')
+    showReply(result.reply, '看山回复了。', result.speechTicket)
   } catch {
     status.textContent = '网络暂时不通，请稍后再试。'
   } finally {
