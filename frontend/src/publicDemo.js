@@ -36,13 +36,13 @@ export function readDemoHealth(signal) {
   return demoRequest('/health', null, signal).then(response => response.json())
 }
 
-const normalizeSongText = value => value.normalize('NFKC').toLowerCase().replace(/[\\s《》「」『』【】（）()“”‘’"'，。！？!?、·-]/gu, '')
+const normalizeSongText = value => value.normalize('NFKC').toLowerCase().replace(/[\s《》「」『』【】（）()“”‘’"'，。！？!?、·-]/gu, '')
 
 export function resolveSongRequest(text) {
-  const command = text.trim().match(/^(?:(?:请|麻烦|现在|给我|帮我)\\s*)?(?:播放歌曲|播放|放一首|放一下|放|来一首|我要听|我想听|想听|听一下|点播)\\s*(.*?)\\s*$/u)
+  const command = text.trim().match(/^(?:(?:请|麻烦|现在|给我|帮我)\s*)?(?:播放歌曲|播放|放一首|放一下|放|来一首|我要听|我想听|想听|听一下|点播)\s*(.*?)\s*$/u)
   if (!command) return null
   const query = normalizeSongText(command[1]
-    .replace(/^(?:歌曲|歌|音乐|曲子|一下|一首)\\s*/u, '')
+    .replace(/^(?:歌曲|歌|音乐|曲子|一下|一首)\s*/u, '')
     .replace(/(?:这首歌|这首|歌曲|音乐|曲子|歌|一首|一下|吧|给我)$/u, ''))
   const songs = programs.filter(item => item.category === 'song')
   const item = query && (songs.find(song => normalizeSongText(song.title) === query)
