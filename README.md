@@ -33,6 +33,16 @@ cd frontend && npm ci && npm run dev
 
 Vite 在控制台打印开发地址，代理本机 8765 端口的 API 与 WebSocket。重新构建请在 frontend 下执行 `npm run build`。打包版 Mac 入口同样加载根目录的 backend 源码与 frontend/dist。修改前端后需重新构建。
 
+### 使用本地 CosyVoice 3 朗读
+
+按 [CosyVoice 官方安装文档](https://github.com/QwenAudio/CosyVoice#install) 准备独立的推理环境，并下载 [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512) 到本地。用 CosyVoice 环境里的 Python，从本仓库根目录启动语音服务：
+
+```sh
+python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model /path/to/Fun-CosyVoice3-0.5B-2512
+```
+
+将 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 加入本仓库的 `.env` 后重启 Agent。服务使用官方仓库的示例音色。长辈端回复和故事朗读由本地语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
+
 ## 模型和本机数据
 
 完整包内置 Qwen3-4B-Instruct-2507 量化权重，首次自由提问时自动加载，与应用一起退出。模型用于一般问答和接续对话，天气和新闻没有实时数据。接入自选的 OpenAI-compatible Chat Completions 服务时，将根目录的 `.env.example` 复制为 `.env`，填写 `LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL` 后重启。接口需支持 tools 与 tool_calls。主动配置云模型后，当前输入、最近六轮可分享的对话和最多三条已分享偏好可发送至所选服务。保密话题走本地处理。请求故障时可使用随包模型。
@@ -60,7 +70,7 @@ Vite 在控制台打印开发地址，代理本机 8765 端口的 API 与 WebSoc
 
 `backend/mock_data/` 保存节目索引与三条科普记录。替换节目时把授权文件放入 `frontend/public/media/`，在 media_catalog.json 填类别、标题、来源及 URL，然后重建前端。两段戏曲风影画是原创器乐，两个评书片段为原创短故事朗读。
 
-`frontend/src/components/` 含老人端、家庭端、播放器、演示控制台及原创北极狐 SVG。语音识别缓冲逻辑位于 `frontend/src/hooks/useVoice.js`，静默阈值 1800 毫秒，朗读速率 0.85。系统听写服务的字准率及其自身断句方式须在目标设备评估。
+`frontend/src/components/` 含老人端、家庭端、播放器、演示控制台及原创北极狐 SVG。语音识别缓冲逻辑位于 `frontend/src/hooks/useVoice.js`，静默阈值 1800 毫秒。朗读入口位于 `frontend/src/speech.js`，浏览器朗读时速率为 0.85。系统听写服务的字准率及其自身断句方式须在目标设备评估。
 
 ## 复验
 

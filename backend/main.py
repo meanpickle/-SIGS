@@ -10,6 +10,7 @@ from . import database as db, fast_track as fast, agent_core as agent
 from .config import ROOT
 from .proactive_engine import ProactiveEngine
 from .music_library import router as music_router
+from .speech import router as speech_router
 
 ALLOWED={"127.0.0.1","localhost","[::1]","::1","testserver"}
 def local_origin(origin):
@@ -133,6 +134,7 @@ async def lifespan(app):
     with suppress(asyncio.CancelledError): await task
 
 app=FastAPI(title="看山伴老 · 本机双屏",lifespan=lifespan)
+app.include_router(speech_router)
 app.include_router(music_router)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost","[::1]","testserver"])
 
