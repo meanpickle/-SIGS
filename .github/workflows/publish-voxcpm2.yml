@@ -1,0 +1,27 @@
+name: Publish VoxCPM2 model
+on:
+  push:
+    branches: [codex/publish-voxcpm2-model]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'meanpickle/-SIGS' && github.ref == 'refs/heads/codex/publish-voxcpm2-model'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official model
+        run: |
+          paths=(config.json model.safetensors audiovae.pth tokenizer.json tokenizer_config.json special_tokens_map.json tokenization_voxcpm2.py)
+          mkdir -p source-model
+          printf '%s\n' "${paths[@]}" | xargs -P 4 -I '{}' curl -fLsS --retry 3 -o 'source-model/{}' 'https://huggingface.co/openbmb/VoxCPM2/resolve/7936080b41163874f38610f46f438e2c0757f9fd/{}'
+      - name: Reconstruct and verify original archive
+        run: python hosting/replies/model-release/rebuild.py
+      - name: Upload verified parts
+        run: |
+          gh release upload voxcpm2-model output/* --clobber
+          gh release edit voxcpm2-model --draft=false --latest=false
+          gh release view voxcpm2-model --json url,isDraft,assets
