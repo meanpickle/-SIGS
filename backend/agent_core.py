@@ -231,7 +231,10 @@ async def answer_messages(messages):
         return cached,"cache"
     if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0 and spent_today()>=CHAT_DAILY_LIMIT:
         return None,"quota"
-    message=await completion(dict(model=MODEL,messages=messages))
+    params=dict(model=MODEL,messages=messages)
+    if PROVIDER!="zhihu":
+        params.update(max_tokens=MODEL_MAX_TOKENS,temperature=MODEL_TEMPERATURE)
+    message=await completion(params)
     reply=trim((getattr(message,"content","") or "").strip())
     if not reply:return None,None
     if PROVIDER=="zhihu" and CHAT_DAILY_LIMIT>0:
@@ -241,6 +244,9 @@ async def answer_messages(messages):
 
 async def selftest():
     params=dict(model=MODEL,messages=[{"role":"user","content":"请用一句话问候王阿姨。"}])
+    if PROVIDER!="zhihu":
+        # Zhida rejects extra fields; every other endpoint benefits from a cap.
+        params.update(max_tokens=64,temperature=MODEL_TEMPERATURE)
     try:
         message=await completion(params)
     except Exception as exc:
