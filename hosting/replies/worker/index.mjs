@@ -74,9 +74,16 @@ function dashscopeEndpoint(env) {
 
 function speechProvider(env) {
   if (!speechSecret(env)) return null
+  if (env.DB && env.VOXCPM_TOKEN?.trim() && voxEndpoint(env)) return 'voxcpm2'
   if (URL.canParse(env.COSYVOICE_URL) && new URL(env.COSYVOICE_URL).protocol === 'https:') return 'team'
   if (env.DB && env.DASHSCOPE_API_KEY?.trim() && dashscopeEndpoint(env)) return 'dashscope'
   return null
+}
+
+function voxEndpoint(env) {
+  if (!URL.canParse(env.VOXCPM_URL)) return null
+  const url = new URL(env.VOXCPM_URL)
+  return url.protocol === 'https:' && !url.username && !url.password ? url : null
 }
 
 function speechSecret(env) {
@@ -116,10 +123,10 @@ async function dashscopeSpeech(env, text) {
   return fetch(url, {redirect: 'error', signal})
 }
 
-function teamSpeech(env, text) {
+function teamSpeech(url, token, text) {
   const headers = {'Content-Type': 'application/json'}
-  if (env.COSYVOICE_TOKEN) headers.Authorization = 'Bearer ' + env.COSYVOICE_TOKEN
-  return fetch(env.COSYVOICE_URL, {
+  if (token) headers.Authorization = 'Bearer ' + token
+  return fetch(url, {
     method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(90000), body: JSON.stringify({text}),
   })
 }
@@ -145,11 +152,16 @@ async function readSpeech(request, env, origin) {
     return json({error: '朗读凭据与回答不符。'}, 403, origin)
   }
   try {
+    const publicLimit = provider === 'voxcpm2'
+      ? quotaLimit(env.PUBLIC_REPLY_LIMIT, replyDailyLimit) : dashscopeSpeechDailyLimit
     if (env.DB && !await reserveSlot(env.DB, reviewer ? quotaLimit(env.REVIEW_SPEECH_LIMIT, 20)
-      : quotaLimit(env.PUBLIC_SPEECH_LIMIT, dashscopeSpeechDailyLimit), reviewer ? 'review-speech' : 'speech')) {
+      : quotaLimit(env.PUBLIC_SPEECH_LIMIT, publicLimit), reviewer ? 'review-speech' : 'speech')) {
       return json({error: reviewer ? '今天的评审语音次数已用完。' : '今天的公开语音次数已用完，请明天再试。'}, 429, origin)
     }
-    const upstream = provider === 'dashscope' ? await dashscopeSpeech(env, text) : await teamSpeech(env, text)
+    let upstream
+    if (provider === 'dashscope') upstream = await dashscopeSpeech(env, text)
+    else if (provider === 'voxcpm2') upstream = await teamSpeech(voxEndpoint(env), env.VOXCPM_TOKEN.trim(), text)
+    else upstream = await teamSpeech(env.COSYVOICE_URL, env.COSYVOICE_TOKEN, text)
     if (upstream.status === 429) return json({error: '在线语音服务达到调用限制，请稍后再试。'}, 429, origin)
     if (!upstream.ok) throw new Error('Upstream HTTP error')
     const audio = await upstream.arrayBuffer()
@@ -414,7 +426,7 @@ export default {
       const ready = Boolean(provider && (provider !== 'glm' || glmEndpoint(env)))
       const speech = speechProvider(env)
       return json({ready, replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
-        teamSpeech: speech === 'team', speechProvider: speech, reviewReady: Boolean(env.REVIEW_ACCESS_CODE && env.DB),
+        teamSpeech: speech === 'team' || speech === 'voxcpm2', speechProvider: speech, reviewReady: Boolean(env.REVIEW_ACCESS_CODE && env.DB),
         transcriptionReady: transcriptionReady(env)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
