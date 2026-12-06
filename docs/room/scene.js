@@ -1,5 +1,6 @@
+import {accessories, colors, hats, mascot, parseAppearance} from './appearance.js'
+
 const room = new URL('./living-room.jpg', import.meta.url).href
-const mascot = new URL('./kanshan.png', import.meta.url).href
 const style = new URL('./scene.css', import.meta.url).href
 
 // Coordinates are relative to the supplied 1024 by 576 living-room illustration.
@@ -14,7 +15,7 @@ const media = window.matchMedia('(prefers-reduced-motion: reduce)')
 const modes = {listen:'正在倾听', work:'正在想一想', music:'正在听节目', speech:'正在朗读'}
 
 class KanshanRoom extends HTMLElement {
-  static observedAttributes = ['mode','inactive','gif-base']
+  static observedAttributes = ['mode','inactive','gif-base','appearance']
 
   constructor() {
     super()
@@ -47,7 +48,14 @@ class KanshanRoom extends HTMLElement {
     media.removeEventListener('change',this.onMotion)
   }
 
-  attributeChangedCallback() { if (this.isConnected && this.actor) this.sync() }
+  attributeChangedCallback(name) {
+    if (!this.isConnected || !this.actor) return
+    if (name === 'appearance') {
+      this.applyAppearance()
+      if (!this.hasAttribute('mode')) return
+    }
+    this.sync()
+  }
   clear() { this.timers.forEach(clearTimeout); this.timers=[] }
   later(fn, delay) { this.timers.push(setTimeout(fn,delay)) }
 
@@ -56,6 +64,9 @@ class KanshanRoom extends HTMLElement {
     <svg class="stage" viewBox="0 0 1024 576" role="img" aria-label="刘看山的客厅">
     <defs>
       <image id="fox" href="${mascot}" width="320" height="320"/>
+      <filter id="fur-color" color-interpolation-filters="sRGB">
+        <feComponentTransfer><feFuncR type="linear" slope="1"/><feFuncG type="linear" slope="1"/><feFuncB type="linear" slope="1"/></feComponentTransfer>
+      </filter>
       <clipPath id="body"><path d="M0 0H320V255H202V261H116V255H0Z"/></clipPath>
       <clipPath id="leftleg"><rect x="120" y="257" width="41" height="63"/></clipPath>
       <clipPath id="rightleg"><rect x="168" y="257" width="54" height="63"/></clipPath>
@@ -68,7 +79,9 @@ class KanshanRoom extends HTMLElement {
       <ellipse class="shadow" cx="162" cy="309" rx="51" ry="7" fill="#4e4033" opacity=".18"/>
       <g class="standing-legs"><use class="leg one" href="#fox" clip-path="url(#leftleg)"/><use class="leg two" href="#fox" clip-path="url(#rightleg)"/></g>
       <g class="seated-legs" fill="url(#boot)" stroke="url(#boot)" stroke-width="13" stroke-linecap="round"><path d="M143 250q3 17 18 17l1 22 12 1"/><path d="M180 249q4 13 21 12l2 20 13 0"/></g>
-      <g class="torso"><use href="#fox" clip-path="url(#body)"/>
+      <g class="torso"><use class="fur" href="#fox" clip-path="url(#body)"/>
+      <image class="uploaded" x="52" y="18" width="216" height="291" preserveAspectRatio="xMidYMax meet"/>
+      <image class="costume-accessory"/><image class="costume-hat"/>
       <g class="paper prop" stroke="#665a47" stroke-linejoin="round">
         <path d="m121 192 51 8 55-11-4 65-51 10-55-12Z" fill="#faf1dc" stroke-width="2.5"/><path d="m172 200 .5 63" fill="none"/>
         <path d="m129 208 33 4m-34 6 35 5m-35 2 34 5m-34 3 33 5m20-24 33-6m-33 12 33-5m-33 13 32-5m-32 11 32-6" stroke-width="2" opacity=".7"/>
@@ -88,6 +101,7 @@ class KanshanRoom extends HTMLElement {
     <div class="status" part="status"><i></i><span></span></div>
     <span class="announce" aria-live="polite"></span>`
     this.actor=this.shadowRoot.querySelector('.actor')
+    this.applyAppearance()
     this.shadowRoot.querySelector('.controls').addEventListener('click',e=>{
       const button=e.target.closest('button')
       if(!button)return
@@ -96,19 +110,49 @@ class KanshanRoom extends HTMLElement {
     })
   }
 
+  applyAppearance() {
+    const {color, hat, accessory, portrait} = parseAppearance(this.getAttribute('appearance'))
+    this.customized = Boolean(portrait || color !== 'original' || hat !== 'none' || accessory !== 'none')
+    this.toggleAttribute('data-uploaded', Boolean(portrait))
+    this.toggleAttribute('data-tinted', color !== 'original')
+    const q = selector => this.shadowRoot.querySelector(selector)
+    const image = q('.uploaded')
+    if (portrait) image.setAttribute('href', portrait)
+    else image.removeAttribute('href')
+    const tint = colors[color].tint
+    for (const [index, channel] of ['R', 'G', 'B'].entries()) q(`feFunc${channel}`).setAttribute('slope', tint[index])
+    for (const [selector, item] of [['.costume-hat', hats[hat]], ['.costume-accessory', accessories[accessory]]]) {
+      const layer = q(selector)
+      if (!item.src || portrait) {
+        layer.removeAttribute('href')
+        continue
+      }
+      layer.setAttribute('href', item.src)
+      layer.setAttribute('x', item.x)
+      layer.setAttribute('y', item.y)
+      layer.setAttribute('width', item.size)
+      layer.setAttribute('height', item.size)
+    }
+  }
+
   sync() {
     this.clear()
     const q=s=>this.shadowRoot.querySelector(s)
     q('.auto').textContent=this.paused?'开启自动活动':'暂停自动活动'
     this.toggleAttribute('paused',this.paused)
     const mode=this.getAttribute('mode')
-    const reacting=Boolean(modes[mode] && this.getAttribute('gif-base') && !media.matches)
+    const modeLabel=modes[mode]
+    const reacting=Boolean(modeLabel && this.getAttribute('gif-base') && !media.matches && !this.customized)
     this.toggleAttribute('reacting',reacting)
-    for(const b of this.shadowRoot.querySelectorAll('[data-go]')) b.disabled=reacting
-    if(reacting) {
-      const img=q('.reaction'),src=this.getAttribute('gif-base')+'/'+(mode==='speech'?'hello':mode)+'.gif'
-      if(img.getAttribute('href')!==src)img.setAttribute('href',src)
-      q('.status span').textContent=modes[mode]
+    for(const b of this.shadowRoot.querySelectorAll('[data-go]')) b.disabled=Boolean(modeLabel)
+    if(modeLabel) {
+      if(reacting) {
+        const img=q('.reaction'),src=this.getAttribute('gif-base')+'/'+(mode==='speech'?'hello':mode)+'.gif'
+        if(img.getAttribute('href')!==src)img.setAttribute('href',src)
+      } else {
+        this.actor.dataset.pose='walk'
+      }
+      q('.status span').textContent=modeLabel
       return
     }
     this.go(this.step,false,true)

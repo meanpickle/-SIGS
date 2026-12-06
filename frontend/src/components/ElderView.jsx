@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import Icon from './Icon'
 import MediaPlayer from './MediaPlayer'
 import ProgramList from './ProgramList'
+import AppearanceEditor, {readAppearance} from './AppearanceEditor'
 import usePreferredVoice from '../hooks/usePreferredVoice'
 import {speak,speakWithSystem,stopSpeech} from '../speech'
 import {demoRequest,publicDemo} from '../publicDemo'
@@ -11,6 +12,7 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  const [typing,setTyping]=useState(false),[draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false)
  const [audio,setAudio]=useState(null),[audioState,setAudioState]=useState(''),[reading,setReading]=useState(false)
  const [failedTicket,setFailedTicket]=useState(null),[systemNotice,setSystemNotice]=useState('')
+ const [appearance,setAppearance]=useState(readAppearance),[editingAppearance,setEditingAppearance]=useState(false)
  const input=useRef(null),waitTimer=useRef(null),sampleAudio=useRef(null),intent=useRef(null)
  const autoSpoken=useRef(null),systemPlayback=useRef(null)
  const c=view.ui_card,kind=c.card_type,urgent=kind==='SOS_ALERT'&&c.event.status!=='RESOLVED'
@@ -107,7 +109,7 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  return <section className={'elder '+(urgent?'urgent':roomLayout?'review-room':'')} aria-label="长辈端">
  {!roomLayout&&<div className="elder-head"><div className="room-title"><span className="sun-icon"><Icon name="sun" size={28}/></span><h1>王奶奶，您好呀！</h1></div><button className="sos" disabled={!online||urgent} onClick={triggerSOS}><Icon name="SOS" size={28}/>一键呼救</button></div>}
  {urgent?<div className={'sos-screen '+(c.event.status==='ACKNOWLEDGED'?'received':'')} role="alert"><Icon size={65} name={c.event.status==='ACKNOWLEDGED'?'check':'SOS'}/><h2>{c.event.status==='ACKNOWLEDGED'?'家人已接手':'正在呼叫家人'}</h2><p>{view.speech_text}</p><div>双屏演示 · 未呼叫急救服务</div></div>:<>
- {roomLayout?<kanshan-room mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/>:
+ {roomLayout?<kanshan-room appearance={JSON.stringify(appearance)} mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/>:
  <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>}
  <div className="conversation">
  <div className="dialogue"><span className="speaker-name"><Icon name="fox" size={25}/> {roomLayout?'刘看山':'看山'}</span>
@@ -127,10 +129,13 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
      {systemNotice&&<p className="notice" role="status">{systemNotice}</p>}
    </div>:audioState&&<p className="notice" role="status">{audioState}</p>)}
  </div>
- {roomLayout&&<div className="review-room-family" role="group" aria-label="家人手记和求助">
+ {roomLayout&&<div className="review-room-family" role="group" aria-label="装扮、家人手记和求助">
+  <button type="button" aria-haspopup="dialog" onClick={()=>setEditingAppearance(true)}>装扮</button>
   <button className="review-family-button" aria-controls="family-notes" aria-expanded={familyOpen} onClick={openFamily}><Icon name="heart" size={18}/>家人手记</button>
   <button className="sos" disabled={!online} onClick={triggerSOS}><Icon name="SOS" size={18}/>演示求助</button>
  </div>}
+ {roomLayout&&editingAppearance&&<AppearanceEditor appearance={appearance} onCancel={()=>setEditingAppearance(false)}
+  onSave={value=>{setAppearance(value);setEditingAppearance(false)}}/>}
  <div className="intent" ref={intent} tabIndex={roomLayout?-1:undefined}>
  {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).filter(([key])=>!roomLayout||key!=='song').map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
  {(kind==='RIDDLE'||kind==='RIDDLE_END')&&<div className="chat-ideas">{kind==='RIDDLE'&&<><button onClick={()=>sayText('给我一点提示')}>给个提示</button><button onClick={()=>sayText('揭晓答案')}>揭晓答案</button></>}<button onClick={()=>sayText(kind==='RIDDLE'?'换一道':'再给我出个谜语')}>再猜一道</button></div>}

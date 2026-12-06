@@ -20,6 +20,9 @@ button:disabled { opacity:.55; cursor:default; }
 [data-pose=read] .paper,[data-pose=tea] .cup,[data-pose=water] .can,
 [data-pose=read] .seated-legs,[data-pose=tea] .seated-legs { display:inline; }
 [data-pose=read] .standing-legs,[data-pose=tea] .standing-legs { display:none; }
+:host([data-tinted]) .fur { filter:url(#fur-color); }
+:host([data-uploaded]) :is(.fur,.standing-legs,.seated-legs) { display:none; }
+:host(:not([data-uploaded])) .uploaded { display:none; }
 :host([reacting]) .figure { visibility:hidden; }
 :host([reacting]) .reaction { display:inline; }
 .torso { transform-origin:163px 256px; animation:breathe 3.6s ease-in-out infinite; }

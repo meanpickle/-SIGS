@@ -59,7 +59,7 @@ body:has(.review-shell) { border-top: 0; }
   box-shadow: 0 6px 18px #693a2313;
   color: var(--review-accent-deep);
 }
-.review-shell .brand > span { background: var(--review-accent); color: #fff4e6; }
+.review-shell .brand > span { background-color: var(--review-accent); color: #fff4e6; }
 .review-shell .top-right .socket-state { display: none; }
 .review-shell .setting {
   min-height: 44px;
