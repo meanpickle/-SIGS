@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react'
 import './knowledge-search.css'
+import {publicDemo,readDemoHealth,searchDemo} from '../publicDemo'
 
 const sourceNames = {local: '本地资料', zhihu: '知乎站内', web: '全网资料'}
 const errors = {
@@ -25,9 +26,9 @@ function SearchResults({result}) {
         </li>)}
       </ul>
     </section>
-    {result.groups.map(({source, status, items}) => <section className="knowledge-group" key={source}>
+    {result.groups.map(({source, status, items, message}) => <section className="knowledge-group" key={source}>
       <h2>{sourceNames[source]}</h2>
-      {status !== 'ok' && <p>{errors[status]}</p>}
+      {status !== 'ok' && <p>{message || errors[status]}</p>}
       {status === 'ok' && items.length === 0 && <p>没有找到相关资料，换个词再试试。</p>}
       {items.length > 0 && <ul className="knowledge-cards">
         {items.map((item, index) => <li key={`${item.url}-${index}`} data-source={source}>
@@ -51,9 +52,9 @@ export default function KnowledgeSearch() {
 
   useEffect(() => {
     const statusRequest = new AbortController()
-    fetch('/api/knowledge/status', {signal: statusRequest.signal})
-      .then(response => response.ok ? response.json() : null)
-      .then(status => setReady(Boolean(status?.online_configured)))
+    const status = publicDemo ? readDemoHealth(statusRequest.signal)
+      : fetch('/api/knowledge/status', {signal: statusRequest.signal}).then(response => response.ok ? response.json() : null)
+    status.then(value => setReady(Boolean(publicDemo ? value?.searchReady : value?.online_configured)))
       .catch(() => {})
     return () => {
       statusRequest.abort()
@@ -72,6 +73,11 @@ export default function KnowledgeSearch() {
     setError('')
     setResult(null)
     try {
+      if (publicDemo) {
+        const groups = await searchDemo(keyword, scope, request.signal)
+        setResult({query: keyword, groups})
+        return
+      }
       const response = await fetch('/api/knowledge/search', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -82,7 +88,7 @@ export default function KnowledgeSearch() {
       const {groups} = await response.json()
       setResult({query: keyword, groups})
     } catch (error) {
-      if (!request.signal.aborted) setError('搜索暂时无法使用，请稍后再试。')
+      if (!request.signal.aborted) setError(publicDemo ? error.message : '搜索暂时无法使用，请稍后再试。')
     } finally {
       searchRequest.current = null
       if (!request.signal.aborted) setLoading(false)

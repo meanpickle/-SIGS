@@ -1,6 +1,7 @@
 import React, {useEffect, useState, useMemo} from 'react'
 import useVoice from '../hooks/useVoice'
 import {speak,stopSpeech} from '../speech'
+import {publicDemo} from '../publicDemo'
 import {conversations, byTopic, playbackLog, routineLog, clockOf} from '../lib/organize'
 
 export default function ArchivePages({page,data,history,back}) {
@@ -31,6 +32,6 @@ export default function ArchivePages({page,data,history,back}) {
   {shelf==='note'&&<><p>提醒和求助单独记在这儿。</p>{routines.map(r=><article className="note-row" key={r.id}><small>{clockOf(r.at)}</small><strong>{r.kind}</strong><p>{r.text}</p></article>)}{!routines.length&&<p>今天还没有提醒或求助记录。</p>}</>}
   </>)}
  {page==='events'&&<><p>王奶奶，您提过的事，都按日子记在这儿了。</p>{events.map((item,index)=><article key={index}><small>{item.remind_time||item.created_at}</small><h2>{item.title||'向家人求助'}</h2><p>{item.trigger_text}</p><strong>{statuses[item.status]||item.status}</strong></article>)}{!events.length&&<p>暂时没有记下的事。您可以和看山说说想提醒的事情。</p>}</>}
- {page==='stories'&&(story?<div className="story-layout"><nav aria-label="故事章节"><h2>想读哪一章？</h2>{stories.map(item=><button key={item.id} aria-pressed={story.id===item.id} onClick={()=>{stopSpeech();setSelected(item.id)}}>{item.title}</button>)}</nav><article><h2>{story.title}</h2>{story.source_quote&&<blockquote>我的原话<p>“{story.source_quote}”</p></blockquote>}<small>看山帮我整理的故事</small><p>{story.summary}</p><div className="story-actions"><button onClick={readStory}>读给我听</button><button onClick={()=>stopSpeech()}>停止朗读</button><button onClick={back}>我还想讲讲</button></div><a href="/api/export/memories?scope=elder&format=md" download>下载我的故事</a></article></div>:<p>王奶奶，讲讲年轻时的故事吧，我帮您慢慢整理。</p>)}
+ {page==='stories'&&(story?<div className="story-layout"><nav aria-label="故事章节"><h2>想读哪一章？</h2>{stories.map(item=><button key={item.id} aria-pressed={story.id===item.id} onClick={()=>{stopSpeech();setSelected(item.id)}}>{item.title}</button>)}</nav><article><h2>{story.title}</h2>{story.source_quote&&<blockquote>我的原话<p>“{story.source_quote}”</p></blockquote>}<small>看山帮我整理的故事</small><p>{story.summary}</p><div className="story-actions">{!publicDemo&&<><button onClick={readStory}>读给我听</button><button onClick={()=>stopSpeech()}>停止朗读</button></>}<button onClick={back}>我还想讲讲</button></div>{!publicDemo&&<a href="/api/export/memories?scope=elder&format=md" download>下载我的故事</a>}</article></div>:<p>王奶奶，讲讲年轻时的故事吧，我帮您慢慢整理。</p>)}
  </section>
 }

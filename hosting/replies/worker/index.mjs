@@ -8,6 +8,24 @@ const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 })
 
+function quotaLimit(value, fallback) {
+  const limit = Number(value)
+  return Number.isInteger(limit) && limit > 0 && limit <= 10000 ? limit : fallback
+}
+
+async function reviewAccess(input, env) {
+  if (!Object.hasOwn(input || {}, 'reviewCode')) return false
+  const code = input.reviewCode
+  const expected = env.REVIEW_ACCESS_CODE
+  if (typeof code !== 'string' || code.length > 128 || !expected) return null
+  const [given, valid] = await Promise.all([code, expected].map(value =>
+    crypto.subtle.digest('SHA-256', encoder.encode(value))))
+  let difference = 0
+  const a = new Uint8Array(given), b = new Uint8Array(valid)
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i]
+  return difference === 0 ? true : null
+}
+
 function json(body, status, origin) {
   const headers = {
     'Cache-Control': 'no-store',
@@ -104,7 +122,10 @@ function teamSpeech(env, text) {
 async function readSpeech(request, env, origin) {
   const provider = speechProvider(env)
   if (!provider) return json({error: '在线语音服务尚未配置。'}, 503, origin)
-  const {text} = await readInput(request, 98304).catch(() => ({})) || {}
+  const input = await readInput(request, 98304).catch(() => null)
+  const {text} = input || {}
+  const reviewer = await reviewAccess(input, env)
+  if (reviewer === null) return json({error: '评审体验码无效。'}, 403, origin)
   if (typeof text !== 'string' || !text.trim() || text.length > maxReplyLength) {
     return json({error: '回答内容无效。'}, 400, origin)
   }
@@ -119,8 +140,9 @@ async function readSpeech(request, env, origin) {
     return json({error: '朗读凭据与回答不符。'}, 403, origin)
   }
   try {
-    if (provider === 'dashscope' && !await reserveSlot(env.DB, dashscopeSpeechDailyLimit, 'speech')) {
-      return json({error: '今天的公开语音次数已用完，请明天再试。'}, 429, origin)
+    if (env.DB && !await reserveSlot(env.DB, reviewer ? quotaLimit(env.REVIEW_SPEECH_LIMIT, 20)
+      : quotaLimit(env.PUBLIC_SPEECH_LIMIT, dashscopeSpeechDailyLimit), reviewer ? 'review-speech' : 'speech')) {
+      return json({error: reviewer ? '今天的评审语音次数已用完。' : '今天的公开语音次数已用完，请明天再试。'}, 429, origin)
     }
     const upstream = provider === 'dashscope' ? await dashscopeSpeech(env, text) : await teamSpeech(env, text)
     if (upstream.status === 429) return json({error: '在线语音服务达到调用限制，请稍后再试。'}, 429, origin)
@@ -139,6 +161,7 @@ async function readSpeech(request, env, origin) {
 
 function replyProvider(env) {
   if (!env.DB) return null
+  if (env.REPLY_PROVIDER === 'zhihu') return env.ZHIHU_ACCESS_SECRET ? 'zhihu' : null
   if (env.GLM_API_KEY?.trim()) return 'glm'
   return env.ZHIHU_ACCESS_SECRET ? 'zhihu' : null
 }
@@ -164,7 +187,7 @@ function reserveSlot(db, limit, category = '') {
   `).bind(category ? `${day}:${category}` : day, limit).first()
 }
 
-async function getReply(env, question, origin) {
+async function getReply(env, question, origin, reviewer, previous) {
   const provider = replyProvider(env)
   if (!provider) return json({error: '问答服务还在准备中。'}, 503, origin)
   const useGLM = provider === 'glm'
@@ -172,8 +195,9 @@ async function getReply(env, question, origin) {
   if (!url) return json({error: '模型地址格式有误，请配置有效的 HTTPS 地址。'}, 503, origin)
 
   try {
-    const slot = await reserveSlot(env.DB, replyDailyLimit)
-    if (!slot) return json({error: '今天的公开试用次数已用完，请明天再试。'}, 429, origin)
+    const slot = await reserveSlot(env.DB, reviewer ? quotaLimit(env.REVIEW_REPLY_LIMIT, 20)
+      : quotaLimit(env.PUBLIC_REPLY_LIMIT, replyDailyLimit), reviewer ? 'review-reply' : '')
+    if (!slot) return json({error: reviewer ? '今天的评审问答次数已用完。' : '今天的公开试用次数已用完，请明天再试。'}, 429, origin)
   } catch {
     return json({error: '问答服务暂时不可用，请稍后再试。'}, 503, origin)
   }
@@ -187,6 +211,10 @@ async function getReply(env, question, origin) {
   const model = useGLM ? env.GLM_MODEL?.trim() || 'glm-4.7-flash' : 'zhida-fast-1p5'
   const request = {model, stream: false, messages: [
     {role: 'system', content: '你是陪伴助手看山。请用朴实中文和长辈交流，直接回答问题，通常用两到四句话。不确定就说明。对健康或求助问题，不诊断、不建议调整药物、不声称已联系家人或急救。'},
+    ...(typeof previous?.question === 'string' && typeof previous?.reply === 'string' ? [
+      {role: 'user', content: previous.question.slice(0, 200)},
+      {role: 'assistant', content: previous.reply.slice(0, 600)},
+    ] : []),
     {role: 'user', content: question},
   ]}
   if (useGLM && url.origin === 'https://open.bigmodel.cn') {
@@ -236,11 +264,12 @@ function searchResult(item) {
   }
 }
 
-async function searchKnowledge(env, query, scope, origin) {
+async function searchKnowledge(env, query, scope, origin, reviewer) {
   if (!env.ZHIHU_ACCESS_SECRET || !env.DB) return json({error: '知乎搜索尚未配置，请联系站点维护者。'}, 503, origin)
   try {
-    if (!await reserveSlot(env.DB, searchDailyLimit, 'search')) {
-      return json({error: '今天的公开资料查询次数已用完，请明天再试。'}, 429, origin)
+    if (!await reserveSlot(env.DB, reviewer ? quotaLimit(env.REVIEW_SEARCH_LIMIT, 20)
+      : quotaLimit(env.PUBLIC_SEARCH_LIMIT, searchDailyLimit), reviewer ? 'review-search' : 'search')) {
+      return json({error: reviewer ? '今天的评审资料查询次数已用完。' : '今天的公开资料查询次数已用完，请明天再试。'}, 429, origin)
     }
   } catch {
     return json({error: '资料查询暂时不可用，请稍后再试。'}, 503, origin)
@@ -283,7 +312,7 @@ export default {
       const ready = Boolean(provider && (provider !== 'glm' || glmEndpoint(env)))
       const speech = speechProvider(env)
       return json({ready, replyProvider: provider, searchReady: Boolean(env.ZHIHU_ACCESS_SECRET && env.DB),
-        teamSpeech: speech === 'team', speechProvider: speech}, 200, origin)
+        teamSpeech: speech === 'team', speechProvider: speech, reviewReady: Boolean(env.REVIEW_ACCESS_CODE && env.DB)}, 200, origin)
     }
     if (pathname === '/' && request.method === 'GET') {
       return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>看山伴老在线问答</title><main><h1>看山伴老在线问答</h1><p><a href="${siteOrigin}/#try-chat">打开看山伴老的问答页面</a></p></main></html>`, {
@@ -305,14 +334,16 @@ export default {
 
     if (pathname === '/api/speech') return readSpeech(request, env, origin)
     const input = await readInput(request, 4096).catch(() => null)
+    const reviewer = await reviewAccess(input, env)
+    if (reviewer === null) return json({error: '评审体验码无效。'}, 403, origin)
     if (pathname === '/api/knowledge/search') {
       const query = typeof input?.query === 'string' ? input.query.trim() : ''
       if (!query || query.length > 100) return json({error: '请输入 100 字以内的关键词。'}, 400, origin)
       if (!searchSources.has(input.scope)) return json({error: '请选择知乎站内或全网。'}, 400, origin)
-      return searchKnowledge(env, query, input.scope, origin)
+      return searchKnowledge(env, query, input.scope, origin, reviewer)
     }
     const question = typeof input?.question === 'string' ? input.question.trim() : ''
     if (!question || question.length > 200) return json({error: '请输入 200 字以内的问题。'}, 400, origin)
-    return getReply(env, question, origin)
+    return getReply(env, question, origin, reviewer, input.previous)
   },
 }

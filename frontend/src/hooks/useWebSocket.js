@@ -1,9 +1,10 @@
 import {useRef,useEffect,useState,useCallback} from 'react'
-export default function useWebSocket(role,onPacket){
+export default function useWebSocket(role,onPacket,enabled=true){
  const socket=useRef(null),callback=useRef(onPacket)
  const [online,setOnline]=useState(false)
  callback.current=onPacket
  useEffect(()=>{
+  if(!enabled)return
   let stopped=false,timer,delay=350
   function connect(){
    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+role)
@@ -14,7 +15,7 @@ export default function useWebSocket(role,onPacket){
   }
   connect()
   return ()=>{stopped=true;clearTimeout(timer);socket.current?.close()}
- },[role])
+ },[role,enabled])
  const send=useCallback(p=>{if(socket.current?.readyState!==WebSocket.OPEN)return false;socket.current.send(JSON.stringify(p));return true},[])
  return {online,send}
 }

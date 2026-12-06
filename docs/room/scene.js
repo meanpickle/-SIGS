@@ -11,7 +11,7 @@ const stops = {
 }
 const order = ['walk','read','water','tea']
 const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-const modes = {listen:'正在倾听', work:'正在想一想', music:'正在听节目'}
+const modes = {listen:'正在倾听', work:'正在想一想', music:'正在听节目', speech:'正在朗读'}
 
 class KanshanRoom extends HTMLElement {
   static observedAttributes = ['mode','inactive','gif-base']
@@ -105,7 +105,7 @@ class KanshanRoom extends HTMLElement {
     this.toggleAttribute('reacting',reacting)
     for(const b of this.shadowRoot.querySelectorAll('[data-go]')) b.disabled=reacting
     if(reacting) {
-      const img=q('.reaction'),src=this.getAttribute('gif-base')+'/'+mode+'.gif'
+      const img=q('.reaction'),src=this.getAttribute('gif-base')+'/'+(mode==='speech'?'hello':mode)+'.gif'
       if(img.getAttribute('href')!==src)img.setAttribute('href',src)
       q('.status span').textContent=modes[mode]
       return
