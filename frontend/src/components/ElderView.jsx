@@ -4,8 +4,9 @@ import Portrait from './Portrait'
 import MediaPlayer from './MediaPlayer'
 import ProgramList from './ProgramList'
 import useVoice from '../hooks/useVoice'
+import {speak,stopSpeech} from '../speech'
 const labels={song:['music','点歌听曲'],story:['book','听评书小说'],opera:['tv','看戏曲电视']}
-export default function ElderView({view,dnd,online,send,act,sound,setSound}){
+export default function ElderView({view,dnd,online,send,act,sound,setSound,active}){
  const [typing,setTyping]=useState(false),[draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false)
  const input=useRef(null),waitTimer=useRef(null)
  const c=view.ui_card,urgent=c.card_type==='SOS_ALERT'&&c.event.status!=='RESOLVED'
@@ -19,13 +20,11 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound}){
  useEffect(()=>{
    setWaiting(false);clearTimeout(waitTimer.current)
    if(urgent){voice.stop(false);setTyping(false);setNotice('');document.querySelector('.elder-head')?.scrollIntoView({block:'nearest'})}
-   if(!window.speechSynthesis)return
-   window.speechSynthesis.cancel()
-   if(sound&&!dnd&&online&&view.speech_text&&c.card_type!=='MEDIA_PLAYER'){
-    const u=new SpeechSynthesisUtterance(view.speech_text);u.lang='zh-CN';u.rate=.85;window.speechSynthesis.speak(u)
+   if(active&&sound&&!dnd&&online&&view.speech_text&&c.card_type!=='MEDIA_PLAYER'){
+     return speak(view.speech_text)
    }
-   return ()=>window.speechSynthesis?.cancel()
- },[view,sound,dnd])
+ },[view,sound,dnd,online,active])
+ useEffect(()=>{if(!sound||dnd)stopSpeech()},[sound,dnd])
  useEffect(()=>{if(!online){voice.stop(false);setWaiting(false)}},[online])
  const mood=voice.listening?'listening':view.pet_mood
  const kind=c.card_type
