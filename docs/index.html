@@ -31,7 +31,16 @@
     details p { padding: 0 17px 16px; }
     footer { border-top: 1px solid #d5dfef; color: #405473; padding: 20px 0 32px; font-size: .9rem; }
     @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .hero figure { grid-row: 2; } }
+    .chat-form { display: grid; gap: 12px; margin-top: 22px; }
+    .chat-form label { font-weight: 650; }
+    .chat-form textarea { resize: vertical; min-height: 88px; width: 100%; padding: 12px; border: 1px solid #8094b5; border-radius: 6px; font: inherit; color: inherit; }
+    .chat-form textarea:focus-visible, .chat-form button:focus-visible { outline: 3px solid #234994; outline-offset: 3px; }
+    .chat-form button { justify-self: start; margin: 0; border: 0; font: inherit; font-weight: 650; cursor: pointer; }
+    .chat-form button:disabled { background: #687d9f; cursor: default; }
+    .chat-reply { background: #fff; border: 1px solid #d5dfef; border-radius: 8px; padding: 16px; white-space: pre-wrap; }
+    .chat-note { color: #405473; }
   </style>
+  <script type="module" src="./chat.js"></script>
   <script type="module" src="./room/scene.js"></script>
 </head>
 <body>
@@ -44,9 +53,21 @@
       <div>
         <h1 id="title">看山伴老</h1>
         <p>给长辈和家人一间双屏陪伴室。听喜欢的节目，查一条说法的出处，也把讲过的往事留给家人。</p>
-        <a class="button" href="#preview">看功能示例</a>
+        <a class="button" href="#try-chat">在线问问看山</a>
       </div>
       <figure><kanshan-room><img src="./kanshan.gif" alt="刘看山" width="320" height="320"></kanshan-room></figure>
+    </section>
+    <section id="try-chat" class="section" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">和看山聊一句</h2>
+      <p class="chat-note">问题会发给知乎直答。请只输入日常问题，避免填写个人信息。公开演示每天共可试用 2 次。</p>
+      <form id="kanshan-chat" class="chat-form">
+        <label for="kanshan-question">您想问什么？</label>
+        <textarea id="kanshan-question" name="question" maxlength="200" required
+          placeholder="例如：月亮为什么有时圆、有时弯？"></textarea>
+        <button type="submit" class="button" disabled>问问看山</button>
+        <p id="kanshan-chat-status" role="status">正在连接问答服务…</p>
+        <p id="kanshan-chat-reply" class="chat-reply" aria-live="polite" hidden></p>
+      </form>
     </section>
     <section id="preview" class="section" aria-labelledby="preview-heading">
       <h2 id="preview-heading">陪伴室怎么用</h2>

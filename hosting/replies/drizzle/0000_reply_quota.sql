@@ -1,0 +1,4 @@
+CREATE TABLE reply_quota (
+    day TEXT PRIMARY KEY NOT NULL,
+    used INTEGER NOT NULL
+);
