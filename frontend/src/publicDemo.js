@@ -10,7 +10,10 @@ let reviewCode = ''
 export function setReviewCode(value) { reviewCode = value.trim() }
 
 export async function demoRequest(path, body, signal) {
-  const request = body ? {
+  const request = body instanceof Blob ? {
+    method: 'POST', headers: {'Content-Type': body.type, ...(reviewCode && {'X-Review-Code': reviewCode})},
+    body,
+  } : body ? {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({...body, ...(reviewCode && {reviewCode})}),
   } : {}
@@ -21,6 +24,12 @@ export async function demoRequest(path, body, signal) {
   if (response.ok) return response
   const error = await response.json().catch(() => ({}))
   throw new Error(error.error || '在线服务暂时不可用，请稍后再试。')
+}
+
+export async function transcribeDemo(wav, signal) {
+  const response = await demoRequest('/api/transcribe', wav, AbortSignal.any([signal, AbortSignal.timeout(35000)]))
+  const {text} = await response.json()
+  return typeof text === 'string' ? text.trim() : ''
 }
 
 export function readDemoHealth(signal) {
@@ -62,8 +71,10 @@ export function usePublicDemo(onElder, onChild) {
   const event = useRef(null)
   const reminder = useRef(null)
   const previousTurn = useRef(null)
+  const archiveContext = useRef({})
   const sequence = useRef(0)
   const [revision, setRevision] = useState(0)
+  const [archived, setArchived] = useState(null)
 
   const show = useCallback((speech_text, card_type = 'QUICK_MENU', card = {}, extra = {}) => {
     current.current.onElder({type: 'ELDER_RENDER', pet_mood: 'idle', speech_text,
@@ -127,7 +138,9 @@ export function usePublicDemo(onElder, onChild) {
     }
     if (packet.type === 'USER_MESSAGE') {
       if (request.current || event.current && event.current.status !== 'RESOLVED') return false
-      const {plans, stories} = archiveInput(packet.text)
+      const {plans, stories, context} = archiveInput(packet.text, new Date(), archiveContext.current)
+      archiveContext.current = context
+      setArchived(plans.length || stories.length ? {plans: plans.length, stories: stories.length} : null)
       for (const plan of plans) feed('PLAN', {...plan, id: ++sequence.current, created_at: timestamp()})
       for (const story of stories) feed('PRIVATE_STORY', {...story, id: ++sequence.current, created_at: timestamp()})
       const controller = new AbortController()
@@ -164,6 +177,8 @@ export function usePublicDemo(onElder, onChild) {
       request.current = null
       reminder.current = event.current = null
       previousTurn.current = null
+      archiveContext.current = {}
+      setArchived(null)
       current.current.onChild({type: 'SNAPSHOT', life_stories: [], private_stories: [], plans: [], memories: [], reminders: [], events: []})
       current.current.onElder({type: 'SETTINGS', dnd: false})
       setRevision(value => value + 1)
@@ -185,5 +200,5 @@ export function usePublicDemo(onElder, onChild) {
     }
   }
 
-  return {elder: {online: true, send: sendElder}, child: {online: true, send: sendChild}, command, revision}
+  return {elder: {online: true, send: sendElder}, child: {online: true, send: sendChild}, command, revision, archived}
 }

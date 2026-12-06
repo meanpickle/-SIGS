@@ -9,6 +9,7 @@ import ArchivePages from './components/ArchivePages'
 import KnowledgeSearch from './components/KnowledgeSearch'
 import {publicDemo,usePublicDemo} from './publicDemo'
 import './large-ui.css'
+import './review-theme.css'
 const pages=[['home','陪伴首页'],['history','查聊天记录'],['events','事件档案'],['stories','我的人生故事'],['knowledge','查资料']]
 const blank={life_stories:[],private_stories:[],plans:[],memories:[],reminders:[],events:[]}
 const initial={pet_mood:'idle',speech_text:'正在连接本机陪伴室。',ui_card:{card_type:'NONE',title:'',buttons:[]}}
@@ -39,12 +40,12 @@ function App(){
   if(route==='reset'){setHistory([]);setPage('home')}
   demo.command(route)
  }
- return <div className="shell">
+ return <div className={publicDemo?'shell review-shell':'shell'} data-review-page={publicDemo?page:undefined}>
   <DemoToolbar demoCommand={publicDemo?demoCommand:undefined} {...{dnd,act,sound,setSound,online:elder.online&&child.online}}/>
   {publicDemo&&<p className="demo-note">家庭演示数据只在当前页面保留。在线问答和搜索会发送您输入的文字，请勿填写个人信息。</p>}
   <nav className="page-nav" aria-label="主要页面">{pages.map(([key,label])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}>{label}</button>)}</nav>
   <main>
-   <div hidden={page!=='home'}><ElderView key={demo.revision} active={page==='home'} {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>
+   <div hidden={page!=='home'}><ElderView key={demo.revision} active={page==='home'} archived={demo.archived} openArchive={setPage} {...{view,dnd,act,sound,setSound,online:elder.online,send:sendMessage}}/></div>
    {page==='knowledge'&&<KnowledgeSearch/>}
    {page!=='home'&&page!=='knowledge'&&<ArchivePages page={page} data={data} history={history} back={()=>setPage('home')}/>}
    <details className="family-panel" open={event&&event.status!=='RESOLVED'?true:undefined}>

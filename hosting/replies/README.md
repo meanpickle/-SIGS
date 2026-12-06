@@ -16,6 +16,17 @@ GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kansha
 
 Pages 入口的配置在 `pages-relay/`，通过 `REPLIES` 服务绑定调用现有 Worker，密钥统一配置在 `kanshan-replies`。更新入口时，在该目录运行 `wrangler pages deploy ./public --project-name kanshan-companion-api --branch main`。
 
+## 在线听写
+
+在现有 `kanshan-replies` Worker 的 Wrangler 配置里增加 Workers AI 绑定，保留现有 D1 绑定和 Secrets。
+
+```toml
+[ai]
+binding = "AI"
+```
+
+部署后确认 Pages API 的 `/health` 返回 `transcriptionReady: true`。浏览器向 `POST /api/transcribe` 发送 0.25–20 秒的单声道 16 kHz PCM WAV。Worker 调用 Workers AI 转写，并用 D1 统计调用次数。公开和评审分别默认每天 60 次和 20 次，可用 `PUBLIC_TRANSCRIPTION_LIMIT` 和 `REVIEW_TRANSCRIPTION_LIMIT` 调整。评审请求的 `X-Review-Code` 使用现有评审码。应用不会保存录音或转写结果。
+
 ## 在线语音
 
 ### VoxCPM2
