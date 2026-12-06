@@ -3,33 +3,70 @@ import Icon from './Icon'
 import MediaPlayer from './MediaPlayer'
 import ProgramList from './ProgramList'
 import useVoice from '../hooks/useVoice'
-import {speak,stopSpeech} from '../speech'
+import {speak,speakWithSystem,stopSpeech} from '../speech'
 import {demoRequest,publicDemo} from '../publicDemo'
 import '../../../docs/room/scene.js'
 const labels={song:['music','点歌听曲'],story:['book','听评书小说'],opera:['tv','看戏曲电视']}
 export default function ElderView({view,dnd,online,send,act,sound,setSound,active}){
  const [typing,setTyping]=useState(false),[draft,setDraft]=useState(''),[notice,setNotice]=useState(''),[waiting,setWaiting]=useState(false)
  const [audio,setAudio]=useState(null),[audioState,setAudioState]=useState(''),[reading,setReading]=useState(false)
- const input=useRef(null),waitTimer=useRef(null)
+ const [failedTicket,setFailedTicket]=useState(null),[systemNotice,setSystemNotice]=useState('')
+ const input=useRef(null),waitTimer=useRef(null),sampleAudio=useRef(null)
+ const autoSpoken=useRef(null),systemPlayback=useRef(null)
  const c=view.ui_card,urgent=c.card_type==='SOS_ALERT'&&c.event.status!=='RESOLVED'
  function sayText(txt){
   if(!txt.trim())return
-  if(publicDemo&&txt.trim().length>200){setNotice('在线问题最多 200 字。');return}
+  if(publicDemo&&txt.trim().length>200){setDraft(txt);setTyping(true);setNotice('在线问题最多 200 字，请缩短后发送。');return}
   if(waiting)return
   if(send({type:'USER_MESSAGE',text:txt.trim()})){setWaiting(true);clearTimeout(waitTimer.current);waitTimer.current=setTimeout(()=>setWaiting(false),150000);setDraft('');setTyping(false);setNotice('')}
-  else setNotice('连接中，连上后请再发一次。')
+  else {setDraft(txt);setTyping(true);setNotice('暂时无法发送，文字已保留，请稍后重试。')}
  }
- const voice=useVoice(sayText,enabled=>act('LISTENING',{enabled}),m=>{setNotice(m);setTyping(true)})
+ const voice=useVoice(sayText,enabled=>act('LISTENING',{enabled}),(message,partial)=>{
+   const keyboard=/Win/i.test(navigator.platform)
+     ? ' 也可以在输入框按 Win + H 听写。'
+     : ' 也可以使用设备键盘上的听写功能。'
+   setNotice(message+keyboard)
+   if(partial)setDraft(value=>value||partial)
+   setTyping(true)
+   input.current?.focus()
+ })
+ function toggleVoice(){
+   if(!voice.listening){
+     setNotice('')
+     sampleAudio.current?.pause()
+     document.querySelectorAll('.media-card audio,.media-card video').forEach(media=>media.pause())
+   }
+   voice.start()
+ }
+ function playSample(){
+   sampleAudio.current ??= new Audio('/kanshan-greeting.wav')
+   sampleAudio.current.play().catch(()=>setNotice('问候录音暂时无法播放。'))
+ }
+ function playSystemReply(){
+   setSystemNotice('')
+   sampleAudio.current?.pause()
+   systemPlayback.current=speakWithSystem(view.speech_text,{
+     onStart:()=>setReading(true),
+     onEnd:()=>setReading(false),
+     onError:setSystemNotice,
+   })
+ }
  useEffect(()=>{if(typing)input.current?.focus()},[typing])
+ useEffect(()=>{setWaiting(false);clearTimeout(waitTimer.current)},[view])
  useEffect(()=>{
-   setWaiting(false);clearTimeout(waitTimer.current)
    if(urgent){voice.stop(false);setTyping(false);setNotice('');document.querySelector('.elder-head')?.scrollIntoView({block:'nearest'})}
    if(!publicDemo&&active&&sound&&!dnd&&online&&view.speech_text&&c.card_type!=='MEDIA_PLAYER'){
      return speak(view.speech_text)
    }
  },[view,sound,dnd,online,active])
  useEffect(()=>{if(!sound||dnd)stopSpeech()},[sound,dnd])
- useEffect(()=>{if(!online){voice.stop(false);setWaiting(false)}},[online])
+ useEffect(()=>{
+   if(!active||!online){
+     voice.stop(false)
+     sampleAudio.current?.pause()
+   }
+   if(!online)setWaiting(false)
+ },[active,online])
  useEffect(()=>{
    setAudio(null);setAudioState('');setReading(false)
    if(!publicDemo||!active||!sound||dnd||waiting||voice.listening||!view.speechTicket)return
@@ -40,10 +77,27 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
      .then(response=>response.blob()).then(blob=>{
        if(controller.signal.aborted)return
        url=URL.createObjectURL(blob);setAudio(url);setAudioState('')
-     }).catch(error=>{if(!controller.signal.aborted)setAudioState(error.message)})
+     }).catch(()=>{
+       if(controller.signal.aborted)return
+       setAudioState('')
+       setFailedTicket(view.speechTicket)
+     })
    return ()=>{controller.abort();if(url)URL.revokeObjectURL(url)}
  },[view,active,sound,dnd,waiting,voice.listening])
- useEffect(()=>()=>clearTimeout(waitTimer.current),[])
+ const useSystem=publicDemo&&active&&sound&&!dnd&&!waiting&&!voice.listening
+   &&view.onlineReply&&Boolean(view.speech_text)&&(!view.speechTicket||failedTicket===view.speechTicket)
+ useEffect(()=>{
+   if(!useSystem){
+     systemPlayback.current?.()
+     setSystemNotice('')
+     return
+   }
+   if(autoSpoken.current===view)return
+   autoSpoken.current=view
+   playSystemReply()
+ },[useSystem,view])
+ useEffect(()=>()=>{clearTimeout(waitTimer.current);sampleAudio.current?.pause()},[])
+ useEffect(()=>()=>systemPlayback.current?.(),[])
  const mood=voice.listening?'listening':view.pet_mood
  const kind=c.card_type
  return <section className={'elder '+(urgent?'urgent':'')} aria-label="长辈端">
@@ -51,11 +105,16 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  {urgent?<div className={'sos-screen '+(c.event.status==='ACKNOWLEDGED'?'received':'')} role="alert"><Icon size={65} name={c.event.status==='ACKNOWLEDGED'?'check':'SOS'}/><h2>{c.event.status==='ACKNOWLEDGED'?'家人已接手':'正在呼叫家人'}</h2><p>{view.speech_text}</p><div>双屏演示 · 未呼叫急救服务</div></div>:<>
  {publicDemo?<div className="demo-room"><kanshan-room mode={voice.listening?'listen':waiting?'work':reading?'speech':kind==='MEDIA_PLAYER'?'music':undefined} inactive={active?undefined:''} gif-base={import.meta.env.BASE_URL+'kanshan'}/></div>:
  <div className={'scene '+(kind==='MEDIA_PLAYER'?'compact':'')}><img className="kanshan-animation" src={"/kanshan/"+(waiting||kind==="KNOWLEDGE"?"work":kind==="MEDIA_PLAYER"?"music":voice.listening||typing?"listen":"hello")+".gif"} alt="刘看山"/><span className="scene-tag"><i/> {voice.listening?'正在倾听':mood==='music'?'节目时间':view.tea?'午后茶叙':'看山在这里'}</span></div>}
- <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||'慢慢说，我在听。'):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
+ <div className="dialogue" aria-live="polite"><span className="speaker-name"><Icon name="fox" size={25}/> 看山</span><p>{voice.listening?(voice.heard||(voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别刚才的话…':'慢慢说，我在听。')):waiting?'我听到了，稍等一下。':view.speech_text}</p></div>
  {publicDemo&&sound&&!dnd&&!waiting&&!voice.listening&&(audio?
-   <audio controls autoPlay src={audio} aria-label="朗读看山的回答" onPlay={()=>setReading(true)} onPause={()=>setReading(false)} onEnded={()=>setReading(false)}/>:
-   view.sampleSpeech?<button className="return" onClick={()=>{const sample=new Audio('/kanshan-greeting.wav');sample.play().catch(()=>setNotice('问候录音暂时无法播放。'))}}>试听看山的问候</button>:
-   (audioState||view.onlineReply&&!view.speechTicket)&&<p className="notice" role="status">{audioState||'团队语音暂未启用，可以阅读文字回答。'}</p>)}
+   <audio controls autoPlay src={audio} aria-label="朗读看山的回答" onPlay={()=>setReading(true)} onPause={()=>setReading(false)} onEnded={()=>setReading(false)} onError={()=>{setAudio(null);setReading(false);setFailedTicket(view.speechTicket)}}/>:
+   view.sampleSpeech?<button className="return" onClick={playSample}>试听看山的问候</button>:
+   useSystem?<div>
+     <button className="return" onClick={reading?()=>systemPlayback.current?.():playSystemReply}>
+       {reading?'停止朗读':'用系统语音朗读'}
+     </button>
+     {systemNotice&&<p className="notice" role="status">{systemNotice}</p>}
+   </div>:audioState&&<p className="notice" role="status">{audioState}</p>)}
  <div className="intent">
  {kind==='QUICK_MENU'&&<div className="choices">{Object.entries(labels).map(([key,[ic,t]])=><button key={key} className={'choice '+key} disabled={!online} onClick={()=>act(key==='song'?'CATALOG':'PLAY',{category:key})}><Icon name={ic} size={31}/>{t}</button>)}</div>}
  {(kind==='RIDDLE'||kind==='RIDDLE_END')&&<div className="chat-ideas">{kind==='RIDDLE'&&<><button onClick={()=>sayText('给我一点提示')}>给个提示</button><button onClick={()=>sayText('揭晓答案')}>揭晓答案</button></>}<button onClick={()=>sayText(kind==='RIDDLE'?'换一道':'再给我出个谜语')}>再猜一道</button></div>}
@@ -69,8 +128,8 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  {kind!=='QUICK_MENU'&&<button className="return" onClick={()=>act('MENU')}>返回节目菜单 <Icon name="arr"/></button>}
  </div></>}
  <div className="input-area">{notice&&<div role="status" className="notice">{notice}</div>}
- {typing&&!urgent&&<form onSubmit={e=>{e.preventDefault();sayText(draft)}}><input aria-label="输入想说的话" ref={input} maxLength={publicDemo?200:3000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="把想说的话写在这里…" /><button disabled={!draft.trim()||!online||waiting} className="solid">发送</button></form>}
- {!urgent&&<div className="talk-row"><button className={'talk '+(voice.listening?'listening':'')} disabled={!online} onClick={()=>{if(!voice.listening)document.querySelectorAll(".media-card audio,.media-card video").forEach(el=>el.pause());voice.start()}}><Icon name="mic" size={32}/>{voice.listening?'说好了，发送':'点一下，说话'}</button><button className="type-btn" disabled={!online} onClick={()=>{voice.stop(false);setNotice('');setTyping(!typing)}}><Icon name="keyboard" size={28}/>{typing?'收起':'我想打字'}</button></div>}
+ {typing&&!urgent&&<form onSubmit={e=>{e.preventDefault();voice.stop(false);sayText(draft)}}><input aria-label="输入想说的话" ref={input} maxLength={publicDemo?200:3000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="把想说的话写在这里…" /><button disabled={!draft.trim()||!online||waiting} className="solid">发送</button></form>}
+ {!urgent&&<div className="talk-row"><button className={'talk '+(voice.listening?'listening':'')} disabled={!online||waiting||voice.phase==='starting'||voice.phase==='finishing'} onClick={toggleVoice}><Icon name="mic" size={32}/>{voice.phase==='starting'?'正在打开麦克风…':voice.phase==='finishing'?'正在识别…':voice.listening?'说好了，发送':'点一下，说话'}</button><button className="type-btn" disabled={!online} onClick={()=>{voice.stop(false);setNotice('');setTyping(!typing)}}><Icon name="keyboard" size={28}/>{typing?'收起':'我想打字'}</button></div>}
  </div></section>
 }
 

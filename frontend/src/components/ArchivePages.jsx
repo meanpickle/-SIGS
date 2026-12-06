@@ -7,7 +7,10 @@ import {conversations, byTopic, playbackLog, routineLog, clockOf} from '../lib/o
 export default function ArchivePages({page,data,history,back}) {
  const [query,setQuery]=useState(''),[selected,setSelected]=useState(null),[notice,setNotice]=useState('')
  const [shelf,setShelf]=useState('talk'),[openThread,setOpenThread]=useState(null)
- const voice=useVoice(setQuery,()=>{},setNotice)
+ const voice=useVoice(text=>{setQuery(text);setNotice('')},()=>{},(message,partial)=>{
+  setNotice(message)
+  if(partial)setQuery(value=>value||partial)
+ })
  const threads=useMemo(()=>conversations(history),[history])
  const plays=useMemo(()=>playbackLog(history),[history])
  const routines=useMemo(()=>routineLog(history),[history])
@@ -21,6 +24,7 @@ export default function ArchivePages({page,data,history,back}) {
  const plans=data.plans||[]
  const statuses={PENDING:'待提醒',REMINDED:'已提醒',CONFIRMED:'已确认',SENT:'已发送',DELIVERED:'已送达',ACKNOWLEDGED:'家人已接手',RESOLVED:'已处理'}
  useEffect(()=>()=>stopSpeech(),[page])
+ useEffect(()=>{if(page!=='history')voice.stop(false)},[page])
  function readStory(){speak(story.summary)}
  return <section className="archive-page"><header><h1>{{history:'查聊天记录',events:'事件档案',stories:'我的人生故事'}[page]}</h1><button onClick={back}>← 回去和看山聊聊</button></header>
  {page==='history'&&(detail
