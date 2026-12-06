@@ -10,7 +10,7 @@ import KnowledgeSearch from './components/KnowledgeSearch'
 import {publicDemo,usePublicDemo} from './publicDemo'
 import './large-ui.css'
 const pages=[['home','陪伴首页'],['history','查聊天记录'],['events','事件档案'],['stories','我的人生故事'],['knowledge','查资料']]
-const blank={life_stories:[],memories:[],reminders:[],events:[]}
+const blank={life_stories:[],private_stories:[],plans:[],memories:[],reminders:[],events:[]}
 const initial={pet_mood:'idle',speech_text:'正在连接本机陪伴室。',ui_card:{card_type:'NONE',title:'',buttons:[]}}
 function utc(){return new Date().toISOString().replace('T',' ').slice(0,19)}
 function merge(list,r){let old=list.find(x=>x.id===r.id);return [{created_at:utc(),...old,...r},...list.filter(x=>x.id!==r.id)]}
@@ -24,7 +24,7 @@ function App(){
   if(p.type==='SNAPSHOT'){setData(p);setEvent(p.events.find(x=>x.status!=='RESOLVED')||null)}
   if(p.type==='SOS_ALERT'){setEvent(p);setData(d=>({...d,events:merge(d.events,p)}))}
   if(p.type==='CHILD_FEED_UPDATE'){
-   const k=({LIFE_STORY:'life_stories',REMINDER:'reminders',MEMORY:'memories',CARE_HINT:'memories'})[p.feed_type]
+   const k=({LIFE_STORY:'life_stories',PRIVATE_STORY:'private_stories',PLAN:'plans',REMINDER:'reminders',MEMORY:'memories',CARE_HINT:'memories'})[p.feed_type]
    if(k)setData(d=>({...d,[k]:merge(d[k],p.data)}))
   }
  }

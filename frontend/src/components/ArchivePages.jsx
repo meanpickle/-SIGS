@@ -15,9 +15,10 @@ export default function ArchivePages({page,data,history,back}) {
  const found=useMemo(()=>needle?threads.filter(t=>t.title.includes(needle)||t.topic.includes(needle)||t.turns.some(m=>m.text.includes(needle))):threads,[threads,needle])
  const groups=useMemo(()=>byTopic(found),[found])
  const detail=openThread&&threads.find(t=>t.id===openThread)
- const stories=data.life_stories||[]
+ const stories=[...(data.private_stories||[]),...(data.life_stories||[])].sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')||b.id-a.id)
  const story=stories.find(item=>item.id===selected)||stories[0]
  const events=[...(data.reminders||[]),...(data.events||[])].sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''))
+ const plans=data.plans||[]
  const statuses={PENDING:'待提醒',REMINDED:'已提醒',CONFIRMED:'已确认',SENT:'已发送',DELIVERED:'已送达',ACKNOWLEDGED:'家人已接手',RESOLVED:'已处理'}
  useEffect(()=>()=>stopSpeech(),[page])
  function readStory(){speak(story.summary)}
@@ -31,7 +32,9 @@ export default function ArchivePages({page,data,history,back}) {
   {shelf==='play'&&<><p>这些是您听过的节目。</p>{plays.map(p=><article className="play-row" key={p.id}><div><h3>{p.title}</h3><small>{clockOf(p.at)}{p.actions>1?' · 操作过 '+p.actions+' 次':''}</small></div></article>)}{!plays.length&&<p>还没有听过节目。回去说一声"点歌听曲"就行。</p>}</>}
   {shelf==='note'&&<><p>提醒和求助单独记在这儿。</p>{routines.map(r=><article className="note-row" key={r.id}><small>{clockOf(r.at)}</small><strong>{r.kind}</strong><p>{r.text}</p></article>)}{!routines.length&&<p>今天还没有提醒或求助记录。</p>}</>}
   </>)}
- {page==='events'&&<><p>王奶奶，您提过的事，都按日子记在这儿了。</p>{events.map((item,index)=><article key={index}><small>{item.remind_time||item.created_at}</small><h2>{item.title||'向家人求助'}</h2><p>{item.trigger_text}</p><strong>{statuses[item.status]||item.status}</strong></article>)}{!events.length&&<p>暂时没有记下的事。您可以和看山说说想提醒的事情。</p>}</>}
+ {page==='events'&&<>{plans.length>0&&<section><h2>聊天里提到的安排</h2><p>这里记录您提到的时间和事项。</p>{plans.map(plan=><article className="note-row" key={plan.id}><small>{plan.when}</small><strong>{plan.title}</strong></article>)}</section>}
+ {events.map((item,index)=><article key={index}><small>{item.remind_time||item.created_at}</small><h2>{item.title||'向家人求助'}</h2><p>{item.trigger_text}</p><strong>{statuses[item.status]||item.status}</strong></article>)}
+ {!events.length&&!plans.length&&<p>暂时没有记下的事。可以和看山说「明天下午三点，我要去医院复查」。</p>}</>}
  {page==='stories'&&(story?<div className="story-layout"><nav aria-label="故事章节"><h2>想读哪一章？</h2>{stories.map(item=><button key={item.id} aria-pressed={story.id===item.id} onClick={()=>{stopSpeech();setSelected(item.id)}}>{item.title}</button>)}</nav><article><h2>{story.title}</h2>{story.source_quote&&<blockquote>我的原话<p>“{story.source_quote}”</p></blockquote>}<small>看山帮我整理的故事</small><p>{story.summary}</p><div className="story-actions">{!publicDemo&&<><button onClick={readStory}>读给我听</button><button onClick={()=>stopSpeech()}>停止朗读</button></>}<button onClick={back}>我还想讲讲</button></div>{!publicDemo&&<a href="/api/export/memories?scope=elder&format=md" download>下载我的故事</a>}</article></div>:<p>王奶奶，讲讲年轻时的故事吧，我帮您慢慢整理。</p>)}
  </section>
 }

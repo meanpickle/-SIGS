@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import programs from '../../docs/programs.json'
 import science from './science-notes.json'
+import {archiveInput} from './lib/archiveInput'
 
 export const publicDemo = import.meta.env.MODE === 'public-demo'
 const service = import.meta.env.VITE_DEMO_API || 'https://kanshan-companion-api.pages.dev'
@@ -126,6 +127,9 @@ export function usePublicDemo(onElder, onChild) {
     }
     if (packet.type === 'USER_MESSAGE') {
       if (request.current || event.current && event.current.status !== 'RESOLVED') return false
+      const {plans, stories} = archiveInput(packet.text)
+      for (const plan of plans) feed('PLAN', {...plan, id: ++sequence.current, created_at: timestamp()})
+      for (const story of stories) feed('PRIVATE_STORY', {...story, id: ++sequence.current, created_at: timestamp()})
       const controller = new AbortController()
       request.current = controller
       void ask(packet.text, controller)
@@ -160,7 +164,7 @@ export function usePublicDemo(onElder, onChild) {
       request.current = null
       reminder.current = event.current = null
       previousTurn.current = null
-      current.current.onChild({type: 'SNAPSHOT', life_stories: [], memories: [], reminders: [], events: []})
+      current.current.onChild({type: 'SNAPSHOT', life_stories: [], private_stories: [], plans: [], memories: [], reminders: [], events: []})
       current.current.onElder({type: 'SETTINGS', dnd: false})
       setRevision(value => value + 1)
       show(greeting)
