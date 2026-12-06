@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+/data/
+/runtime/
+/独立源码.zip
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
