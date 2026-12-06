@@ -1,4 +1,5 @@
 import {useRef,useEffect,useState} from 'react'
+import {stopSpeech} from '../speech'
 export default function useVoice(onText,onStatus,showText){
  const [listening,setListening]=useState(false),[heard,setHeard]=useState('')
  const live=useRef(null),timer=useRef(null),parts=useRef(''),active=useRef(false),cb=useRef({})
@@ -16,7 +17,7 @@ export default function useVoice(onText,onStatus,showText){
   if(active.current){stop(true);return}
   const API=window.SpeechRecognition||window.webkitSpeechRecognition
   if(!API){cb.current.showText('这个浏览器没有语音听写，请打字说。');return}
-  window.speechSynthesis?.cancel()
+  stopSpeech()
   const rec=new API();rec.lang='zh-CN';rec.continuous=true;rec.interimResults=true
   active.current=true;live.current=rec;parts.current='';let previous=''
   const arm=ms=>{clearTimeout(timer.current);timer.current=setTimeout(()=>stop(true),ms)}
