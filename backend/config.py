@@ -10,5 +10,6 @@ RISK_WORDS = ("摔倒","跌倒","起不来","胸口痛","胸闷","喘不上气",
 MODEL_KEY = os.getenv("LLM_API_KEY", "").strip()
 MODEL = os.getenv("LLM_MODEL", "").strip()
 BASE_URL = os.getenv("LLM_BASE_URL") or None
-COSYVOICE_URL = os.getenv("COSYVOICE_URL", "").strip()
+SPEECH_SERVICE_URL = os.getenv("SPEECH_SERVICE_URL", "").strip() or os.getenv("COSYVOICE_URL", "").strip()
+SPEECH_SERVICE_TOKEN = os.getenv("SPEECH_SERVICE_TOKEN", "").strip()
 

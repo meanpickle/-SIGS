@@ -33,6 +33,22 @@ cd frontend && npm ci && npm run dev
 
 Vite 在控制台打印开发地址，代理本机 8765 端口的 API 与 WebSocket。重新构建请在 frontend 下执行 `npm run build`。打包版 Mac 入口同样加载根目录的 backend 源码与 frontend/dist。修改前端后需重新构建。
 
+### 使用 VoxCPM2 朗读
+
+在独立的 Python 环境里安装 [VoxCPM2 官方运行库](https://github.com/OpenBMB/VoxCPM#quick-start) 和 `fastapi`、`uvicorn`。运行语音服务的机器需要下载约 5 GB 的模型。模型采用 Apache 2.0 许可证，本地运行无需 API Key。[模型卡与下载](https://huggingface.co/openbmb/VoxCPM2)
+
+```sh
+python -m pip install voxcpm==2.0.3 safetensors==0.8.0 fastapi uvicorn
+hf download openbmb/VoxCPM2 config.json model.safetensors audiovae.pth tokenizer.json tokenizer_config.json special_tokens_map.json tokenization_voxcpm2.py --revision 7936080b41163874f38610f46f438e2c0757f9fd --local-dir ../models/VoxCPM2
+python backend/voxcpm_server.py --model ../models/VoxCPM2
+```
+
+把 `SPEECH_SERVICE_URL=http://127.0.0.1:9880/synthesize` 加到仓库根目录的 `.env`，再启动 Agent。浏览器通过 Agent 的 `POST /api/speech` 播放聊天回复和故事朗读。默认提示使用平静、连读自然、略慢的普通话男声。可用 `--style` 修改声音描述，或用 `--reference-audio` 指定自己录制或获授权的音频。
+
+若启动语音服务时设置了环境变量 `VOXCPM_TOKEN`，Agent 的 `.env` 需把同一个值填入 `SPEECH_SERVICE_TOKEN`。
+
+组委会若通过一条网页链接访问，模型和语音服务只需部署在 Agent 后端所在的机器上。公开部署另需配置 Agent 的访问控制、网络入口和容量测试。当前源码启动命令用于本机演示。
+
 ### 使用本地 CosyVoice 3 朗读
 
 按 [CosyVoice 官方安装文档](https://github.com/QwenAudio/CosyVoice#install) 准备独立的推理环境。每台运行语音服务的电脑可用官方 `hf` 命令下载 [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512) 的推理文件，约 5.4 GB。在本仓库根目录执行：
@@ -47,7 +63,7 @@ hf download FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --revision 29e01c4e8d000f4bcd70
 python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model ../models/Fun-CosyVoice3-0.5B-2512
 ```
 
-将 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 加入本仓库的 `.env` 后重启 Agent。长辈端回复和故事朗读由本地语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
+这两种合成服务使用同一个接口，可按需启动其中一个。旧配置 `COSYVOICE_URL` 在没有设置 `SPEECH_SERVICE_URL` 时仍有效。长辈端回复和故事朗读由配置的语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
 
 语音服务默认以 `0.85` 倍速使用官方示例音色。可以在启动命令末尾加 `--speed 0.75` 进一步放慢。要更换音色，在启动命令末尾加 `--reference-audio "我的参考音频.wav" --reference-text "参考音频里说的原话。"`，然后重启语音服务。请使用自己录制或获授权的参考音频。更换参考音频可以继续使用已下载的同一份模型权重。
 
