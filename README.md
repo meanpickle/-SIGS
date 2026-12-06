@@ -35,10 +35,16 @@ Vite 在控制台打印开发地址，代理本机 8765 端口的 API 与 WebSoc
 
 ### 使用本地 CosyVoice 3 朗读
 
-按 [CosyVoice 官方安装文档](https://github.com/QwenAudio/CosyVoice#install) 准备独立的推理环境，并下载 [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512) 到本地。用 CosyVoice 环境里的 Python，从本仓库根目录启动语音服务：
+按 [CosyVoice 官方安装文档](https://github.com/QwenAudio/CosyVoice#install) 准备独立的推理环境。每台运行语音服务的电脑可用官方 `hf` 命令下载 [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512) 的推理文件，约 5.4 GB。在本仓库根目录执行：
 
 ```sh
-python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model /path/to/Fun-CosyVoice3-0.5B-2512
+hf download FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --revision 29e01c4e8d000f4bcd70751be16fa94bf3d85a18 --local-dir ../models/Fun-CosyVoice3-0.5B-2512 --include cosyvoice3.yaml campplus.onnx flow.pt hift.pt llm.pt speech_tokenizer_v3.onnx "CosyVoice-BlankEN/*"
+```
+
+用 CosyVoice 环境里的 Python，从本仓库根目录启动语音服务：
+
+```sh
+python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model ../models/Fun-CosyVoice3-0.5B-2512
 ```
 
 将 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 加入本仓库的 `.env` 后重启 Agent。服务使用官方仓库的示例音色。长辈端回复和故事朗读由本地语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
