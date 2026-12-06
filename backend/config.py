@@ -10,6 +10,9 @@ RISK_WORDS = ("摔倒","跌倒","起不来","胸口痛","胸闷","喘不上气",
 
 # Zhihu's open platform serves an OpenAI-compatible chat endpoint. It is the
 # default brain when present, so an Access Secret alone is enough to start.
+COSYVOICE_URL = os.getenv("COSYVOICE_URL", "").strip()
+COSYVOICE_TOKEN = os.getenv("COSYVOICE_TOKEN", "").strip()
+
 ZHIHU_BASE = "https://developer.zhihu.com/v1"
 ZHIHU_SECRET = os.getenv("ZHIHU_ACCESS_SECRET", "").strip()
 
