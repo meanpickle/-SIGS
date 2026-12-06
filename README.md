@@ -47,7 +47,9 @@ hf download FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --revision 29e01c4e8d000f4bcd70
 python backend/cosyvoice_server.py --repo /path/to/CosyVoice --model ../models/Fun-CosyVoice3-0.5B-2512
 ```
 
-将 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 加入本仓库的 `.env` 后重启 Agent。服务使用官方仓库的示例音色。长辈端回复和故事朗读由本地语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
+将 `COSYVOICE_URL=http://127.0.0.1:9880/synthesize` 加入本仓库的 `.env` 后重启 Agent。长辈端回复和故事朗读由本地语音服务合成，服务未配置或不可用时由浏览器朗读。模型权重存放在 Git 仓库外。
+
+语音服务默认以 `0.85` 倍速使用官方示例音色。可以在启动命令末尾加 `--speed 0.75` 进一步放慢。要更换音色，在启动命令末尾加 `--reference-audio "我的参考音频.wav" --reference-text "参考音频里说的原话。"`，然后重启语音服务。请使用自己录制或获授权的参考音频。更换参考音频可以继续使用已下载的同一份模型权重。
 
 ## 模型和本机数据
 
