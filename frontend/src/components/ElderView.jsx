@@ -5,7 +5,7 @@ import ProgramList from './ProgramList'
 import AppearanceEditor, {readAppearance} from './AppearanceEditor'
 import usePreferredVoice from '../hooks/usePreferredVoice'
 import {speak,speakWithSystem,stopSpeech} from '../speech'
-import {demoRequest,publicDemo} from '../publicDemo'
+import {demoRequest,publicDemo,resolveSongRequest} from '../publicDemo'
 import '../../../docs/room/scene.js'
 const labels={song:['music','点歌听曲'],story:['book','听评书小说'],opera:['tv','看戏曲电视']}
 export default function ElderView({view,dnd,online,send,act,sound,setSound,active,archived,openArchive,openFamily,familyOpen}){
@@ -19,6 +19,19 @@ export default function ElderView({view,dnd,online,send,act,sound,setSound,activ
  const roomLayout=publicDemo&&!urgent
  function sayText(txt){
   if(!txt.trim())return
+  const songRequest=publicDemo?resolveSongRequest(txt):null
+  if(songRequest){
+   setDraft('')
+   setTyping(false)
+   if(songRequest.item){
+    setNotice('')
+    act('PLAY',{category:'song',id:songRequest.item.id})
+   }else{
+    setNotice('歌单里暂时没有匹配到这首歌，您可以从点歌列表中选择。')
+    act('CATALOG',{category:'song'})
+   }
+   return
+  }
   if(publicDemo&&txt.trim().length>200){setDraft(txt);setTyping(true);setNotice('在线问题最多 200 字，请缩短后发送。');return}
   if(waiting)return
   if(send({type:'USER_MESSAGE',text:txt.trim()})){setWaiting(true);clearTimeout(waitTimer.current);waitTimer.current=setTimeout(()=>setWaiting(false),150000);setDraft('');setTyping(false);setNotice('')}
