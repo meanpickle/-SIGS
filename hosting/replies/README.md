@@ -1,6 +1,6 @@
 # 看山伴老公网服务
 
-GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kanshan-companion-api.pages.dev` 调用 Worker `kanshan-replies`。生产地址由 `docs/index.html` 的 `data-service` 指定。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天一百次，资料查询每天三十次，额度各自计算。
+GitHub Pages 的问答和查资料通过 Cloudflare Pages 入口 `https://kanshan-companion-api.pages.dev` 调用 Worker `kanshan-replies`。生产地址在 `frontend/src/publicDemo.js` 中设置，可通过构建变量 `VITE_DEMO_API` 覆盖。D1 只记录北京时间每日用量，共用 `reply_quota` 表，公开问答每天一百次，资料查询每天三十次，额度各自计算。
 
 在 Cloudflare Worker 的 **Settings → Variables and Secrets** 填写以下配置并部署。添加密钥前，现有知乎直答继续接收问答。
 
@@ -18,8 +18,8 @@ Pages 入口的配置在 `pages-relay/`，通过 `REPLIES` 服务绑定调用现
 
 ## 在线语音
 
-团队自托管时，将 `COSYVOICE_URL` 设为团队网关的 HTTPS 合成地址。网关接收 `POST {"text":"回答原文"}` 并返回 WAV。需要鉴权时，设置 Secret `COSYVOICE_TOKEN`。
+团队可以使用 `cosyvoice_server.py` 在 CosyVoice 推理环境中提供合成服务。自托管时，将 `COSYVOICE_URL` 设为团队网关的 HTTPS 合成地址。网关接收 `POST {"text":"回答原文"}` 并返回 WAV。需要鉴权时，设置 Secret `COSYVOICE_TOKEN`。
 
 也可接入阿里云百炼华北 2（北京）工作空间的 CosyVoice。在 Worker 的 **Variables and Secrets** 添加 `DASHSCOPE_WORKSPACE_ID`（Text）和 `DASHSCOPE_API_KEY`（Secret）。默认用 `cosyvoice-v3-flash` 和云端预置音色 `longanyang`。可通过 `DASHSCOPE_COSYVOICE_MODEL` 和 `DASHSCOPE_COSYVOICE_VOICE` 指定其他兼容模型和音色。使用复刻音色时，填写百炼返回的音色 ID 和它对应的模型。团队网关优先于百炼。百炼按合成文本计费，公开站点每天最多发出六次百炼合成请求。[百炼 CosyVoice HTTP 接口](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api)
 
-配置后 `/health` 的 `speechProvider` 显示 `team` 或 `dashscope`。在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…` 并播放返回的 WAV。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。两种后端服务都待配置时，网页可尝试公共 CosyVoice。合成失败时页面显示文字回答。
+配置后 `/health` 的 `speechProvider` 显示 `team` 或 `dashscope`。在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…` 并播放返回的 WAV。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。语音服务待配置时，双屏页仍显示文字回答。合成失败时页面显示文字回答。

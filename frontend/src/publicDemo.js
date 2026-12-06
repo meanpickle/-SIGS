@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import programs from '../../docs/programs.json'
-import science from '../../backend/mock_data/science_notes.json'
+import science from './science-notes.json'
 
 export const publicDemo = import.meta.env.MODE === 'public-demo'
 const service = import.meta.env.VITE_DEMO_API || 'https://kanshan-companion-api.pages.dev'
