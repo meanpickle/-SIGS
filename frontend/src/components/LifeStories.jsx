@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react'
+import React, {useEffect, useRef, useState} from 'react'
 import {readingStories} from '../lib/readingStories'
 import useCloudVoice from '../hooks/useCloudVoice'
 import './life-stories.css'
@@ -53,17 +53,21 @@ function StoryRecorder({question, draft, setDraft, onSave}) {
   </form>
 }
 
-export default function LifeStories({archived, initialTab = 'read'}) {
-  const [tab, setTab] = useState(initialTab)
+export default function LifeStories({archived, initialStory = null}) {
+  const [tab, setTab] = useState(initialStory ? 'saved' : 'read')
   const [reading, setReading] = useState(null)
   const [starter, setStarter] = useState('')
   const [draft, setDraft] = useState({title:'', text:''})
   const [saved, setSaved] = useState(readSavedStories)
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(initialStory)
   const [savedNotice, setSavedNotice] = useState('')
   const heading = useRef(null)
   const personal = [...saved, ...archived]
   const selectedStory = personal.find(story => story.id === selected) || personal[0]
+
+  useEffect(() => {
+    if (initialStory) heading.current?.focus()
+  }, [initialStory])
 
   function show(next) {
     setTab(next)
@@ -114,8 +118,9 @@ export default function LifeStories({archived, initialTab = 'read'}) {
       {savedNotice && <p className="story-note" role="status">{savedNotice}</p>}
       {selectedStory ? <div className="story-layout">
         <nav aria-label="故事章节">{personal.map(story => <button key={story.id} aria-pressed={story.id === selectedStory.id} onClick={() => setSelected(story.id)}>{story.title}</button>)}</nav>
-        <article><h3>{selectedStory.title}</h3>{selectedStory.source_quote && <blockquote>我的原话<p>“{selectedStory.source_quote}”</p></blockquote>}
-          <p>{selectedStory.summary}</p></article>
+        <article><h3>{selectedStory.title}</h3>{selectedStory.source_quote && selectedStory.summary && selectedStory.source_quote !== selectedStory.summary
+          && <blockquote>我的原话<p>“{selectedStory.source_quote}”</p></blockquote>}
+          <p>{selectedStory.summary || selectedStory.source_quote}</p></article>
       </div> : <p>您保存的回忆会收在这里。</p>}
       <button className="story-primary story-write-another" onClick={() => tell()}>再记一段故事</button>
     </>}

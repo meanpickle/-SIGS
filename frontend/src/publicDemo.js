@@ -148,9 +148,15 @@ export function usePublicDemo(onElder, onChild) {
       if (request.current || event.current && event.current.status !== 'RESOLVED') return false
       const {plans, stories, context} = archiveInput(packet.text, new Date(), archiveContext.current)
       archiveContext.current = context
-      setArchived(plans.length || stories.length ? {plans: plans.length, stories: stories.length} : null)
-      for (const plan of plans) feed('PLAN', {...plan, id: ++sequence.current, created_at: timestamp()})
-      for (const story of stories) feed('PRIVATE_STORY', {...story, id: ++sequence.current, created_at: timestamp()})
+      const record = item => ({...item, id: crypto.randomUUID(), created_at: timestamp()})
+      const planRows = plans.map(record)
+      const storyRows = stories.map(record)
+      for (const plan of planRows) feed('PLAN', plan)
+      for (const story of storyRows) feed('PRIVATE_STORY', story)
+      setArchived(planRows.length || storyRows.length ? {
+        plans: planRows.length, stories: storyRows.length,
+        planId: planRows[0]?.id, storyId: storyRows[0]?.id,
+      } : null)
       const controller = new AbortController()
       request.current = controller
       void ask(packet.text, controller)
