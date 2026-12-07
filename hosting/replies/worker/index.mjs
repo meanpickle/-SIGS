@@ -74,6 +74,7 @@ function dashscopeEndpoint(env) {
 
 function speechProvider(env) {
   if (!speechSecret(env)) return null
+  if (env.DB && env.VOLC_TTS_API_KEY?.trim()) return 'volcano'
   if (env.DB && env.VOXCPM_TOKEN?.trim() && voxEndpoint(env)) return 'voxcpm2'
   if (URL.canParse(env.COSYVOICE_URL) && new URL(env.COSYVOICE_URL).protocol === 'https:') return 'team'
   if (env.DB && env.DASHSCOPE_API_KEY?.trim() && dashscopeEndpoint(env)) return 'dashscope'
@@ -131,6 +132,47 @@ function teamSpeech(url, token, text) {
   })
 }
 
+async function volcanoSpeech(env, text) {
+  const response = await fetch('https://openspeech.bytedance.com/api/v3/tts/unidirectional', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(70000),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Api-Key': env.VOLC_TTS_API_KEY.trim(),
+      'X-Api-Resource-Id': env.VOLC_TTS_RESOURCE_ID?.trim() || 'seed-tts-2.0',
+      'X-Api-Request-Id': crypto.randomUUID(),
+    },
+    body: JSON.stringify({
+      user: {uid: 'kanshan-web'},
+      req_params: {
+        text,
+        speaker: env.VOLC_TTS_SPEAKER?.trim() || 'zh_female_tuanzi_uranus_bigtts',
+        audio_params: {format: 'wav', sample_rate: 24000},
+      },
+    }),
+  })
+  if (!response.ok) return response
+
+  const chunks = []
+  let totalBytes = 0
+  for (const line of (await response.text()).split('\n')) {
+    if (!line.trim()) continue
+    const {code, data} = JSON.parse(line)
+    if (code !== 0 && code !== 20000000) throw new Error('Volcengine synthesis did not complete')
+    if (typeof data === 'string' && data) {
+      const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0))
+      chunks.push(bytes)
+      totalBytes += bytes.length
+    }
+  }
+  const wav = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    wav.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new Response(wav)
+}
+
 async function readSpeech(request, env, origin) {
   const provider = speechProvider(env)
   if (!provider) return json({error: '在线语音服务尚未配置。'}, 503, origin)
@@ -152,7 +194,7 @@ async function readSpeech(request, env, origin) {
     return json({error: '朗读凭据与回答不符。'}, 403, origin)
   }
   try {
-    const publicLimit = provider === 'voxcpm2'
+    const publicLimit = provider === 'voxcpm2' || provider === 'volcano'
       ? quotaLimit(env.PUBLIC_REPLY_LIMIT, replyDailyLimit) : dashscopeSpeechDailyLimit
     if (env.DB && !await reserveSlot(env.DB, reviewer ? quotaLimit(env.REVIEW_SPEECH_LIMIT, 20)
       : quotaLimit(env.PUBLIC_SPEECH_LIMIT, publicLimit), reviewer ? 'review-speech' : 'speech')) {
@@ -160,6 +202,7 @@ async function readSpeech(request, env, origin) {
     }
     let upstream
     if (provider === 'dashscope') upstream = await dashscopeSpeech(env, text)
+    else if (provider === 'volcano') upstream = await volcanoSpeech(env, text)
     else if (provider === 'voxcpm2') upstream = await teamSpeech(voxEndpoint(env), env.VOXCPM_TOKEN.trim(), text)
     else upstream = await teamSpeech(env.COSYVOICE_URL, env.COSYVOICE_TOKEN, text)
     if (upstream.status === 429) return json({error: '在线语音服务达到调用限制，请稍后再试。'}, 429, origin)

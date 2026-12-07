@@ -74,3 +74,68 @@ for (const reviewer of [false, true]) test((reviewer ? 'Review' : 'Public') + ' 
     globalThis.fetch = upstreamFetch
   }
 })
+
+for (const reviewer of [false, true]) test((reviewer ? 'Review' : 'Public') + ' replies use Volcengine Doubao TTS', async () => {
+  const origin = 'https://kanshanforold.ccwu.cc'
+  const answer = '王奶奶，您好！'
+  const fixtureWav = Buffer.from('524946462600000057415645666d74201000000001000100c05d000080bb00000200100064617461020000000100', 'hex')
+  const upstreamFetch = globalThis.fetch
+  const quota = []
+  const env = {
+    GLM_API_KEY: 'test-reply-key', GLM_BASE_URL: 'https://reply.example.test/v1',
+    REVIEW_ACCESS_CODE: 'test-review-code', VOLC_TTS_API_KEY: 'test-volc-key',
+    VOXCPM_URL: 'https://old-vox.example.test/synthesize', VOXCPM_TOKEN: 'test-old-vox-token',
+    COSYVOICE_URL: 'https://old-cosy.example.test/synthesize',
+    DB: {prepare: () => ({bind(key, limit) {
+      quota.push({key, limit})
+      return {first: async () => ({used: 1})}
+    }})},
+  }
+  let synthesisCalls = 0
+  let fail = false
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === 'https://reply.example.test/v1/chat/completions') {
+      return Response.json({choices: [{message: {content: answer}}]})
+    }
+    assert.equal(String(url), 'https://openspeech.bytedance.com/api/v3/tts/unidirectional')
+    assert.equal(options.headers['X-Api-Key'], 'test-volc-key')
+    assert.equal(options.headers['X-Api-Resource-Id'], 'seed-tts-2.0')
+    assert.match(options.headers['X-Api-Request-Id'], /^[a-f0-9-]{36}$/)
+    assert.deepEqual(JSON.parse(options.body).req_params, {
+      text: answer, speaker: 'zh_female_tuanzi_uranus_bigtts', audio_params: {format: 'wav', sample_rate: 24000},
+    })
+    synthesisCalls++
+    if (fail) return new Response(JSON.stringify({code: 123456, message: 'provider fixture error'}))
+    return new Response([
+      {code: 0, data: fixtureWav.subarray(0, 18).toString('base64')},
+      {code: 0, data: fixtureWav.subarray(18).toString('base64')},
+      {code: 20000000, message: 'OK'},
+    ].map(frame => JSON.stringify(frame)).join('\r\n') + '\r\n')
+  }
+  const request = (path, body) => relay.fetch(new Request(`https://api.example.test${path}`, body ? {
+    method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'},
+    body: JSON.stringify({...body, ...(reviewer && {reviewCode: env.REVIEW_ACCESS_CODE})}),
+  } : {headers: {Origin: origin}}), {REPLIES: {fetch: message => worker.fetch(message, env)}})
+
+  try {
+    assert.equal((await (await request('/health')).json()).speechProvider, 'volcano')
+    const reply = await request('/api/reply', {question: '打个招呼'})
+    assert.equal(reply.status, 200)
+    const {speechTicket} = await reply.json()
+    assert.ok(speechTicket)
+    const speechPath = `/api/speech?ticket=${encodeURIComponent(speechTicket)}`
+    assert.equal((await request(speechPath, {text: answer + '改写'})).status, 403)
+    assert.equal(synthesisCalls, 0)
+    const speech = await request(speechPath, {text: answer})
+    assert.equal(speech.status, 200)
+    assert.equal(speech.headers.get('Content-Type'), 'audio/wav')
+    assert.equal(speech.headers.get('Access-Control-Allow-Origin'), origin)
+    assert.deepEqual(Buffer.from(await speech.arrayBuffer()), fixtureWav)
+    assert.equal(synthesisCalls, 1)
+    assert.equal(quota.find(({key}) => key.endsWith(reviewer ? ':review-speech' : ':speech'))?.limit, reviewer ? 20 : 100)
+    fail = true
+    assert.equal((await request(speechPath, {text: answer})).status, 502)
+  } finally {
+    globalThis.fetch = upstreamFetch
+  }
+})

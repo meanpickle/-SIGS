@@ -29,6 +29,12 @@ binding = "AI"
 
 ## 在线语音
 
+### 豆包语音 2.0
+
+在 `kanshan-replies` 的 **Variables and Secrets** 将火山引擎 API Key 存为 `VOLC_TTS_API_KEY` Secret。保留 `DB`、`AI` 以及已有的问答和搜索配置。音色和资源可用 `VOLC_TTS_SPEAKER`、`VOLC_TTS_RESOURCE_ID` 覆盖，默认分别为团子 2.0（`zh_female_tuanzi_uranus_bigtts`）和 `seed-tts-2.0`。Worker 调用火山引擎的 HTTP 流式接口，合并音频分片后向网页返回 WAV。 [火山引擎接口说明](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh)
+
+部署后，从 Pages 转发入口的 `/health` 确认 `speechProvider` 为 `volcano`、`transcriptionReady` 为 `true`。在公网网页问一个简短的新问题，检查 `/api/reply` 下发 `speechTicket`、`/api/speech` 返回 `audio/wav` 并开始播放。豆包的公开朗读默认沿用公开问答次数，可通过 `PUBLIC_SPEECH_LIMIT` 单独调整，火山引擎侧另按字符计费。
+
 ### VoxCPM2
 
 在一台有 NVIDIA 显卡的后端服务器准备独立的 Python 3.12 环境，先安装与显卡匹配的 [PyTorch](https://pytorch.org/get-started/locally/) 和 TorchAudio。VoxCPM2 的模型文件约 5 GB。从仓库根目录运行：
@@ -49,4 +55,4 @@ VoxCPM2 的公开朗读次数默认与公开问答额度一致，可用 `PUBLIC_
 
 也可接入阿里云百炼华北 2（北京）工作空间的 CosyVoice。在 Worker 的 **Variables and Secrets** 添加 `DASHSCOPE_WORKSPACE_ID`（Text）和 `DASHSCOPE_API_KEY`（Secret）。默认用 `cosyvoice-v3-flash` 和云端预置音色 `longanyang`。可通过 `DASHSCOPE_COSYVOICE_MODEL` 和 `DASHSCOPE_COSYVOICE_VOICE` 指定其他兼容模型和音色。使用复刻音色时，填写百炼返回的音色 ID 和它对应的模型。团队网关优先于百炼。百炼按合成文本计费，公开站点每天最多发出六次百炼合成请求。[百炼 CosyVoice HTTP 接口](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api)
 
-VoxCPM2、团队 CosyVoice 和百炼按这一顺序选择已配置的服务。在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…` 并播放返回的 WAV。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。语音服务待配置或合成失败时，双屏页仍显示文字并可使用浏览器朗读。
+豆包语音 2.0、VoxCPM2、团队 CosyVoice 和百炼按这一顺序选择已配置的服务。在线回答会附带有效期 15 分钟的 `speechTicket`。网页将回答发给 `/api/speech?ticket=…` 并播放返回的 WAV。`SPEECH_TICKET_SECRET` 可用于独立签名，默认复用服务端的知乎 Access Secret 或 GLM Key。语音服务待配置或合成失败时，双屏页仍显示文字并可使用浏览器朗读。
